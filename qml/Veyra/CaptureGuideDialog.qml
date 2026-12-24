@@ -92,7 +92,6 @@ Popup {
                         "- **P010** · " + qsTr("10 位 4:2:0，主机确实在输出 HDR10 时配 **HDR · PQ**。P010 传 SDR 时仍按 SDR 读。卡带不动 4K60 HDR 的话，我会先试 1440p60 HDR。")
                     ].join("\n"),
                     "## " + qsTr("30 帧游戏，我还是建议采 60 帧"),
-                    qsTr("我是 Veyra 的开发者。玩 GTA 6 这类 30 帧主机游戏，我会用下面这套设置。感谢大家一直在用，也把各种设备的实际效果告诉我。如果你之前用 OBS 或 PotPlayer 预览觉得有延迟，可以拿同一张卡、同一个档位在 Veyra 里试一下。"),
                     qsTr("为什么 30 帧游戏也采 60？60 帧采集约每 16.7 ms 取一次画面，30 帧约每 33.3 ms 取一次。新画面有机会更早被采到，实际延迟还看采集卡和驱动。"),
                     qsTr("举个例子。游戏原帧是 `ABCDEFG`，采到的可能是 `AABBCCDDEEFFGG`。相同的两张图之间补不出新的运动。在「补帧」里选 **60→30** 或 **自动去除**，让补帧从 `A→B→C` 这样的不同画面开始。锁 30 帧可先试 60→30，帧率经常变化就对照自动去除和实际内容帧率。"),
                     "## " + qsTr("补帧模型和档位怎么挑"),
@@ -114,13 +113,6 @@ Popup {
                     qsTr("我测过的同规格卡，延迟差通常在 5 ms 左右以内。先看你的分辨率、帧率和色彩模式能不能跑稳，再选牌子。祝你玩得开心！")
                 ].join("\n\n") : ""
             }
-        }
-
-        VButton {
-            Layout.alignment: Qt.AlignRight
-            text: qsTr("阅读 Reddit 原帖")
-            ghost: true
-            onClicked: Qt.openUrlExternally("https://www.reddit.com/r/GTA6unmoderated/comments/1xy9xff/how_to_properly_use_frame_generation_for_gta_6/")
         }
     }
 }

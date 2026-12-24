@@ -1,7 +1,7 @@
 // 设置, rebuilt from the design (pages-b.js PAGES.set + pages.css .set).
 //
 // Design: a 220px nav column (外观 / 启动与窗口 / 播放 / 音频 / 性能 / 兼容 /
-// PS5 串流 / 快捷键 / 组件与许可 / 关于 / 赞助作者; split 2026-10-05 because one page held
+// PS5 串流 / 快捷键 / 组件与许可 / 关于; split 2026-10-05 because one page held
 // almost every setting) and a large body. The design deliberately has NO
 // capture-card section here: capture settings live in the capture dialog.
 //
@@ -32,7 +32,7 @@ VPage {
         // render(true): 480 ms, i*40 ms, y 12).
         Qt.callLater(() => stagger(sectionColumns[section] || null))
     }
-    readonly property var sectionColumns: ({ look: secLook, window: secWindow, play: secPlay, record: secRecord, sub: secSub, gamesub: secGameSub, audio: secAudio, perf: secPerf, compat: secCompat, ps5: secPs5, xbox: secXbox, keys: secKeys, comp: secComp, about: secAbout, sponsor: secSponsor })
+    readonly property var sectionColumns: ({ look: secLook, window: secWindow, play: secPlay, record: secRecord, sub: secSub, gamesub: secGameSub, audio: secAudio, perf: secPerf, compat: secCompat, ps5: secPs5, xbox: secXbox, keys: secKeys, comp: secComp, about: secAbout })
     readonly property var portableUpdate: veyra.updates.portable
     Component { id: staggerComp; VRise.Stagger {} }
     function stagger(col) {
@@ -60,9 +60,7 @@ VPage {
         { id: "xbox",  label: qsTr("Xbox 串流"), icon: "gamepad" },
         { id: "keys",  label: qsTr("快捷键"), icon: "zap" },
         { id: "comp",  label: qsTr("组件与许可"), icon: "box" },
-        { id: "about", label: qsTr("关于"), icon: "info" },
-        // The one entry with a coloured icon, so it can be found.
-        { id: "sponsor", label: qsTr("赞助作者"), icon: "heart", tint: "#FF6B81" }
+        { id: "about", label: qsTr("关于"), icon: "info" }
     ].filter(entry => entry.id !== "xbox" || !!veyra.xbox)
 
     // --- nav ---------------------------------------------------------------
@@ -2014,12 +2012,6 @@ VPage {
                                 }
                             }
                         }
-                        VRow {
-                            visible: false
-                            label: qsTr("反馈问题")
-                            hint: qsTr("打开 GitHub Issues，诊断信息已自动复制")
-                            VButton { text: qsTr("打开"); onClicked: veyra.openFeedbackPage() }
-                        }
                         // 性能诊断: records frame times, system load and the log for a few
                         // minutes, then writes a report and a package (PerfDiagnostics.h).
                         VRow {
@@ -2041,16 +2033,6 @@ VPage {
                                 text: parent.diag && parent.diag.state === "idle" ? qsTr("开始…") : qsTr("查看")
                                 onClicked: root.requestPage("perf-diagnostics")
                             }
-                        }
-                        VRow {
-                            label: qsTr("赞助作者")
-                            hint: qsTr("Patreon、微信与支付宝")
-                            VButton { objectName: "about-sponsor"; text: qsTr("前往"); onClicked: root.section = "sponsor" }
-                        }
-                        VRow {
-                            label: "Veyra (Likely7)"
-                            hint: "github.com/Likely7/Veyra-NRVideo"
-                            VButton { text: qsTr("查看"); onClicked: veyra.openProjectPage() }
                         }
                         VRow {
                             label: qsTr("诊断信息")
@@ -2092,15 +2074,6 @@ VPage {
                             }
                         }
                     }
-                }
-
-                // --- 赞助作者 ------------------------------------------------
-                SponsorPanel {
-                    id: secSponsor
-                    objectName: "set-sponsor"
-                    Layout.fillWidth: true
-                    visible: root.section === "sponsor"
-                    onOpenLink: id => veyra.openSponsorLink(id)
                 }
 
                 Item { Layout.preferredHeight: 12 }

@@ -12,7 +12,7 @@ $Repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $VcpkgCommit = '30ef65cad98f08e7197c9a1656fbd871bcb72f2d'
 $QtVersion = '6.8.3'
 $CargoC = '0.10.26'
-$Version = '0.1.0'
+$Version = '0.1.1'
 
 function Step([string]$Text) { Write-Host ''; Write-Host "=== $Text" -ForegroundColor Cyan }
 function Run([scriptblock]$Block, [string]$What) {

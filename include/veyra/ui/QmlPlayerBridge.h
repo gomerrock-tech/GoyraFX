@@ -1097,11 +1097,6 @@ public:
     // An overlay that 监控软件兼容 reacts to is running now: RTSS, NVIDIA's in-game overlay
     // or GamePP (gfx/PresentationHooks.h).
     Q_INVOKABLE bool presentationOverlayRunning() const;
-    Q_INVOKABLE void openFeedbackPage();
-    Q_INVOKABLE void openReleasesPage();
-    // 设置 → 赞助作者: opens the author's page for `id` (douyin, x, github,
-    // youtube, kofi) in the browser. The addresses live here; any other id does nothing.
-    Q_INVOKABLE bool openSponsorLink(const QString& id);
     QObject* updates() const;
     QObject* gameSubUpdates() const { return gameSubUpdates_; }
     QObject* perfDiagnostics() const;
@@ -1826,7 +1821,6 @@ public:
     // Diagnostics for the settings page: what the engine actually reports,
     // never a summary written by hand.
     Q_INVOKABLE QString diagnosticsReport() const;
-    Q_INVOKABLE void openProjectPage();
     Q_INVOKABLE void copyDiagnostics();
     // Re-reads the runtime manifest (Settings → 组件与许可 calls it when shown).
     Q_INVOKABLE void refreshComponentList();

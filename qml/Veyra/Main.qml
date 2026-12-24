@@ -51,12 +51,6 @@ Window {
     property string settingsSection: "look"
     property string pendingProTab: ""
     property int pendingProEffect: -1
-    // 设置 → 赞助作者, from the home page's coffee line.
-    function showSponsor() {
-        root.settingsSection = "sponsor"
-        if (settingsPage) settingsPage.section = "sponsor"
-        goPage("set")
-    }
     // Test switches from the command line (main.cpp, G0.3); empty in normal use.
     readonly property var test: typeof vyTest !== "undefined" ? vyTest : ({})
     readonly property real testAspect: test.aspect !== undefined ? test.aspect : 0
@@ -462,7 +456,6 @@ Window {
             pageId: "home"
             home: pages
             onRequestPage: p => root.goPage(p)
-            onRequestSponsor: root.showSponsor()
             onRequestGuide: dialogs.openCaptureGuide()
             onRequestOnboarding: if (root.page === "home" && dialogs.dialog === "") onboarding.start()
         }
