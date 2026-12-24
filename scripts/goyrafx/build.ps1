@@ -168,7 +168,7 @@ try { Run { cmake @config } 'Configurar' } finally { Pop-Location }
 
 Step 'Compilando GoyraFX'
 $par = @('--parallel'); if ($Jobs -gt 0) { $par += "$Jobs" }
-Run { cmake --build $b @par --target veyra_qml_ui veyra_virtualcam_components } 'Compilar'
+Run { cmake --build $b @par --target veyra_qml_ui veyra_virtualcam_components -- -k 0 } 'Compilar'
 $shaders = @(ninja -C $b -t targets all | ForEach-Object { ($_ -split ':')[0] } | Where-Object { $_ -match '^veyra_shader_' } | Sort-Object -Unique)
 if ($shaders.Count) { Run { cmake --build $b @par --target @shaders } 'Compilar shaders' }
 
