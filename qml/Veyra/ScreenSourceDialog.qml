@@ -55,7 +55,7 @@ DialogLayer {
                 const lines = []
                 if (screenDialog.otherDesktopTarget) lines.push(qsTr("这个窗口在其他虚拟桌面上，不用切换桌面即可捕获；部分程序在所在桌面不显示时会暂停绘制"))
                 const gpu = screenDialog.otherGpuTarget
-                if (gpu) lines.push(qsTr("这个目标所在的显示器接在 %1 上，Veyra 在 %2 上处理：每帧画面都要由 Windows 在两块显卡之间复制，延迟更高。双显卡分工时，建议把显示器接到处理用的显卡上（笔记本可开独显直连）").arg(gpu.displayGpu).arg(gpu.processingGpu))
+                if (gpu) lines.push(qsTr("这个目标所在的显示器接在 %1 上，GoyraFX 在 %2 上处理：每帧画面都要由 Windows 在两块显卡之间复制，延迟更高。双显卡分工时，建议把显示器接到处理用的显卡上（笔记本可开独显直连）").arg(gpu.displayGpu).arg(gpu.processingGpu))
                 return lines.join("\n")
             }
             RowLayout {
@@ -75,7 +75,7 @@ DialogLayer {
     DialogGroup {
         VRow {
             label: qsTr("采集方式")
-            hint: screenDialog.o.kind === 1 ? qsTr("DXGI 为显示器兼容方式，无鼠标指针；捕获显示器时不显示黄色边框，Veyra 自己也不会出现在截图和录屏里") : qsTr("窗口只能用 Windows Graphics Capture")
+            hint: screenDialog.o.kind === 1 ? qsTr("DXGI 为显示器兼容方式，无鼠标指针；捕获显示器时不显示黄色边框，GoyraFX 自己也不会出现在截图和录屏里") : qsTr("窗口只能用 Windows Graphics Capture")
             VSeg {
                 enabled: screenDialog.o.kind === 1
                 opacity: enabled ? 1 : 0.5

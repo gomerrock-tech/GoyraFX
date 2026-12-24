@@ -355,7 +355,7 @@ inline std::optional<ManifestAllowlist> parsePackageManifestAllowlist(const std:
                         if (!relPath.empty()) {
                             std::wstring lower = detail::utf8ToLowerWide(relPath);
                             if (lower.empty()) return {};
-                            if (lower == L"veyra_qml_ui.exe" && fileSize) result.playerSize = *fileSize;
+                            if (lower == L"GoyraFX.exe" && fileSize) result.playerSize = *fileSize;
                             result.allowedRelPaths.insert(std::move(lower));
                         }
                         if (cur.consume(']')) break;

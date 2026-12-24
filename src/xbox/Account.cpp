@@ -109,7 +109,7 @@ std::filesystem::path dataDirectory() {
     if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &raw))) throw std::runtime_error("Cannot resolve the user data directory");
     std::filesystem::path result(raw);
     CoTaskMemFree(raw);
-    return result / L"Veyra" / L"xbox";
+    return result / L"GoyraFX" / L"xbox";
 }
 
 std::optional<SavedTokens> loadTokens(const std::filesystem::path& file) {

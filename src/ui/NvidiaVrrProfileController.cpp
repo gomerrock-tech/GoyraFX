@@ -91,7 +91,7 @@ NvidiaVrrProfileController::NvidiaVrrProfileController(const std::filesystem::pa
                 if (!f.open(QIODevice::ReadOnly) || f.size() > 32768) continue;
                 const auto obj = QJsonDocument::fromJson(f.readAll()).object();
                 const QString oldExe = obj[QStringLiteral("executable")].toString().toLower();
-                if (oldExe.isEmpty() || oldExe == executable || !oldExe.endsWith(QStringLiteral("veyra_qml_ui.exe"))) continue;
+                if (oldExe.isEmpty() || oldExe == executable || !oldExe.endsWith(QStringLiteral("GoyraFX.exe"))) continue;
                 const auto cur = gfx::inspectVrrProfile(executable.toStdWString());
                 if (cur && !cur.snapshot.configured() && gfx::planVrrProfileRepair(cur.snapshot).allowed) {
                     if (saveBackup(backupPath, cur.snapshot)) {

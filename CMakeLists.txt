@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(veyra VERSION 2.2.6 LANGUAGES C CXX)
+project(veyra VERSION 0.1.0 LANGUAGES C CXX)
 
 # The Windows runtime needs the resource compiler; Linux does not have one.
 if(WIN32)
@@ -1889,6 +1889,7 @@ if(VEYRA_BUILD_QML_UI AND Qt6_FOUND)
   add_executable(veyra_qml_ui WIN32 apps/veyra-qml/main.cpp apps/veyra-qml/ProfileInstance.cpp apps/veyra-qml/GameSubSelfTest.cpp
     src/ui/QmlDataDirectory.cpp src/ui/QmlDiskCache.cpp)
   target_compile_definitions(veyra_qml_ui PRIVATE VEYRA_GAMESUB_SELFTEST_VERSION="${VEYRA_DISPLAY_VERSION}")
+  set_target_properties(veyra_qml_ui PROPERTIES OUTPUT_NAME "GoyraFX")
   add_dependencies(veyra_qml_ui veyra_virtualcam_components)
   # The diagnostics dialog runs it from the program folder.
   add_dependencies(veyra_qml_ui veyra_frame_analyzer)
@@ -2504,9 +2505,9 @@ endif()
 
 # Layered child subtitle windows require a modern-Windows compatibility manifest.
 if(TARGET veyra_qml_ui)
-  set(VEYRA_RESOURCE_DESCRIPTION "Veyra Video Player")
-  set(VEYRA_RESOURCE_INTERNAL_NAME "veyra_qml_ui")
-  set(VEYRA_RESOURCE_FILENAME "veyra_qml_ui.exe")
+  set(VEYRA_RESOURCE_DESCRIPTION "GoyraFX")
+  set(VEYRA_RESOURCE_INTERNAL_NAME "GoyraFX")
+  set(VEYRA_RESOURCE_FILENAME "GoyraFX.exe")
   configure_file(apps/veyra/version.rc.in ${CMAKE_CURRENT_BINARY_DIR}/veyra-qml-version.rc @ONLY)
   target_sources(veyra_qml_ui PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/veyra-qml-version.rc)
   set(VEYRA_RESOURCE_DESCRIPTION "Veyra Launcher")

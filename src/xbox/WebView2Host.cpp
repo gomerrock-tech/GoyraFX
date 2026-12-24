@@ -56,8 +56,8 @@ std::wstring widen(const std::string& text) {
 std::filesystem::path userDataDirectory() {
     wchar_t buffer[MAX_PATH] = {};
     const DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", buffer, MAX_PATH);
-    if (n > 0 && n < MAX_PATH) return std::filesystem::path(buffer) / L"Veyra" / L"xbox-webview2";
-    return std::filesystem::temp_directory_path() / L"Veyra" / L"xbox-webview2";
+    if (n > 0 && n < MAX_PATH) return std::filesystem::path(buffer) / L"GoyraFX" / L"xbox-webview2";
+    return std::filesystem::temp_directory_path() / L"GoyraFX" / L"xbox-webview2";
 }
 
 // Strict standard base64 (the player's btoa output). Returns false on any

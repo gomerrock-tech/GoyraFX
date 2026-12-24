@@ -69,7 +69,7 @@ void QmlPlayerBridge::uninstallVirtualCamera(){
             if(previousError==translated||impl_->virtualCameraState.value("setupError").toString()!=translated)
                 emit notice(translated,true);
         }else{
-            if(!impl_->engine.virtualCameraSnapshot().installing)emit notice(tr("已卸载当前用户的 Veyra 虚拟摄像机"),false);
+            if(!impl_->engine.virtualCameraSnapshot().installing)emit notice(tr("已卸载当前用户的 GoyraFX 虚拟摄像机"),false);
             pollVirtualCamera();
         }
     });

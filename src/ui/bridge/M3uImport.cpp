@@ -119,7 +119,7 @@ bool QmlPlayerBridge::importM3uUrlInternal(const QString& address, bool autoPlay
     req.setTransferTimeout(15000);
     req.setMaximumRedirectsAllowed(5);
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Veyra/%1").arg(version()));
+    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("GoyraFX/%1").arg(version()));
 
     QNetworkReply* reply = impl_->m3uNam->get(req);
     reply->setReadBufferSize(256 * 1024);

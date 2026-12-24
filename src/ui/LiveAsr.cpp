@@ -283,7 +283,7 @@ void LiveAsr::tick() {
         }
     }
     setStatus(now - lastAudioAt_ > 2000 ? tr("当前片源没有可识别的 PCM 音频")
-                                       : tr("正在识别 Veyra 音频…"));
+                                       : tr("正在识别 GoyraFX 音频…"));
 }
 
 void LiveAsr::readOutput() {

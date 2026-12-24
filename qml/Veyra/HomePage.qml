@@ -156,7 +156,7 @@ VPage {
                 Layout.alignment: Qt.AlignHCenter
                 visible: !Theme.dusk                    // the dusk wordmark says it
                 opacity: root.introHold ? 0 : 1
-                text: "Veyra NR Video"
+                text: "GoyraFX"
                 color: Theme.t1
                 font.family: Theme.fontUi
                 font.pixelSize: Theme.fsH1

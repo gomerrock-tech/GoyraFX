@@ -132,7 +132,7 @@ Item {
             if (host.dialog !== "" || host.onboardingActive || sharedConfirm.shown)
                 return
             gameSubUpdateConfirm.ask(qsTr("本地化增强插件有更新"),
-                qsTr("下载后将在下次打开 Veyra 时生效。播放器和字幕数据库保持不变。"),
+                qsTr("下载后将在下次打开 GoyraFX 时生效。播放器和字幕数据库保持不变。"),
                 qsTr("下载更新"), () => veyra.gameSubUpdates.download())
         }
     }
@@ -235,7 +235,7 @@ Item {
                     model: [
                         qsTr("Veyra 目前由我一人开发和维护，我没有精力继续跟进 PC 游戏捕获和兼容性。"),
                         qsTr("玩 PC 游戏，我强烈推荐上游的 Magpie。它有更多缩放器和画面效果，也更侧重 PC 捕获性能。尤其推荐给玩带反作弊的网游、老游戏或使用模拟器的用户。"),
-                        qsTr("Veyra 的屏幕捕获已移除鼠标穿透，仅保留用于观看视频的窗口和显示器采集。")
+                        qsTr("GoyraFX 的屏幕捕获已移除鼠标穿透，仅保留用于观看视频的窗口和显示器采集。")
                     ]
                     delegate: Text {
                         required property string modelData

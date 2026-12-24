@@ -13,14 +13,14 @@ BEGIN
  BEGIN
   BLOCK "040904B0"
   BEGIN
-   VALUE "CompanyName", "Veyra"
+   VALUE "CompanyName", "GoyraFX"
    VALUE "FileDescription", "@VEYRA_RESOURCE_DESCRIPTION@"
    VALUE "FileVersion", "@VEYRA_DISPLAY_VERSION@"
    VALUE "InternalName", "@VEYRA_RESOURCE_INTERNAL_NAME@"
-   VALUE "ProductName", "Veyra"
+   VALUE "ProductName", "GoyraFX"
    VALUE "ProductVersion", "@VEYRA_DISPLAY_VERSION@"
    VALUE "OriginalFilename", "@VEYRA_RESOURCE_FILENAME@"
-   VALUE "LegalCopyright", "Veyra contributors. GPL-3.0."
+   VALUE "LegalCopyright", "GoyraFX and Veyra contributors. GPL-3.0."
   END
  END
  BLOCK "VarFileInfo"

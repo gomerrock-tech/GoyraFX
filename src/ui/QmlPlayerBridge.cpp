@@ -622,7 +622,7 @@ QmlPlayerBridge::QmlPlayerBridge(engine::EngineController& engine, std::filesyst
             && displayed.sessionId != impl_->tearingNoticeSession) {
             impl_->tearingNoticeSession = displayed.sessionId;
             emit warningNotice(displayed.tearingHint == engine::TearingHint::Nvidia
-                ? tr("检测到可能导致画面撕裂的送显时序。如果看到了撕裂，请在 NVIDIA 控制面板的程序设置中，将 veyra_qml_ui.exe 的垂直同步设为“使用 3D 应用程序设置”。")
+                ? tr("检测到可能导致画面撕裂的送显时序。如果看到了撕裂，请在 NVIDIA 控制面板的程序设置中，将 GoyraFX.exe 的垂直同步设为“使用 3D 应用程序设置”。")
                 : tr("检测到可能导致画面撕裂的送显时序。如果看到了撕裂，请检查显卡驱动中的垂直同步设置。"));
         }
         // The source looks like an undeclared IPTV HLG feed and the switch is off.
@@ -950,8 +950,8 @@ QmlPlayerBridge::QmlPlayerBridge(engine::EngineController& engine, std::filesyst
                     if(!wasObsCompatible&&self->impl_->obsCompatCap&&needGpuUiCheck){
                         const auto p=gfx::gpuPriorityStatus();
                         emit self->notice(p.coRunningCapped
-                            ? tr("检测到 OBS。GPU 优先级已限制为“高”，重启 Veyra 后界面将使用软件绘制。")
-                            : tr("检测到 OBS。重启 Veyra 后界面将使用软件绘制。"),false);
+                            ? tr("检测到 OBS。GPU 优先级已限制为“高”，重启 GoyraFX 后界面将使用软件绘制。")
+                            : tr("检测到 OBS。重启 GoyraFX 后界面将使用软件绘制。"),false);
                     }
                     // O1e: OBS takes the newest frame at its canvas rate (usually 60); an output
                     // rate that is not a whole multiple or divisor of 60 (90 = 30 fps x 3) is
@@ -965,7 +965,7 @@ QmlPlayerBridge::QmlPlayerBridge(engine::EngineController& engine, std::filesyst
                         if (self->impl_->obsJudderSamples>=2) {
                             self->impl_->obsJudderHintShown = true;
                             veyra::log::info("gpu-priority", std::format("streaming hint: output {:.1f} fps is not a whole multiple of a 60 fps canvas", fps));
-                            emit self->notice(tr("直播时画面输出 %1 帧，与 OBS 常用的 60 帧画布不成整数倍。请将输出帧率与画布匹配，或用 Veyra 虚拟摄像机按 OBS 帧率取帧").arg(qRound(fps)), false);
+                            emit self->notice(tr("直播时画面输出 %1 帧，与 OBS 常用的 60 帧画布不成整数倍。请将输出帧率与画布匹配，或用 GoyraFX 虚拟摄像机按 OBS 帧率取帧").arg(qRound(fps)), false);
                         }
                     }
                 }, Qt::QueuedConnection);
@@ -982,8 +982,8 @@ QmlPlayerBridge::QmlPlayerBridge(engine::EngineController& engine, std::filesyst
             if (!impl_->prefs.value(QStringLiteral("obsRivaTunerHintShown")).toBool()) {
                 impl_->prefs[QStringLiteral("obsRivaTunerHintShown")] = true;
                 (void)impl_->savePrefs();
-                emit notice(tr("检测到 OBS 游戏采集和小飞机（RTSS）同时注入 Veyra。两者默认的挂钩方式冲突，OBS 游戏采集可能抓不到画面（任何 D3D12 程序都一样）。"
-                               "在 RTSS 里添加 veyra_qml_ui.exe，并在它的设置中勾选“Use Microsoft Detours API hooking”；或在 OBS 改用窗口采集（Windows 10 1903+）"), false);
+                emit notice(tr("检测到 OBS 游戏采集和小飞机（RTSS）同时注入 GoyraFX。两者默认的挂钩方式冲突，OBS 游戏采集可能抓不到画面（任何 D3D12 程序都一样）。"
+                               "在 RTSS 里添加 GoyraFX.exe，并在它的设置中勾选“Use Microsoft Detours API hooking”；或在 OBS 改用窗口采集（Windows 10 1903+）"), false);
             }
         }
         // Overlays inject when they decide the window is a game, e.g. on entering fullscreen
@@ -1009,7 +1009,7 @@ QmlPlayerBridge::QmlPlayerBridge(engine::EngineController& engine, std::filesyst
         veyra::log::info("overlay-hooks", std::format("previous run: {} injected={}", kind.toStdString(), modules.toStdString()));
         if (advice.isEmpty()) return;
         const QString head = kind.startsWith(QStringLiteral("crash"))
-            ? tr("上次 Veyra 异常退出（崩溃在 %1）").arg(kind.mid(6).trimmed())
+            ? tr("上次 GoyraFX 异常退出（崩溃在 %1）").arg(kind.mid(6).trimmed())
             : tr("上次采集时显卡设备丢失");
         emit notice(head + QStringLiteral("；") + advice, true);
     });

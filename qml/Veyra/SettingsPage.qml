@@ -420,7 +420,7 @@ VPage {
                             }
                         }
                         VRow {
-                            label: qsTr("登录 Windows 时启动 Veyra")
+                            label: qsTr("登录 Windows 时启动 GoyraFX")
                             hint: qsTr("为当前 Windows 账户添加启动项，是否运行也受 Windows 启动应用设置控制")
                             VSwitch {
                                 objectName: "set-launch-at-login"
@@ -1015,7 +1015,7 @@ VPage {
                             label: qsTr("本地化增强插件")
                             hint: veyra.gameSubUpdates.pending ? qsTr("更新已下载，下次启动生效")
                                 : veyra.gameSubUpdates.plugin > 0 ? qsTr("有可用更新")
-                                : qsTr("与 Veyra 主程序分开更新")
+                                : qsTr("与 GoyraFX 主程序分开更新")
                             VButton {
                                 text: veyra.gameSubUpdates.busy ? qsTr("处理中…")
                                     : veyra.gameSubUpdates.plugin > 0 ? qsTr("下载更新") : qsTr("检查更新")
@@ -1470,8 +1470,8 @@ VPage {
                                   ? qsTr("不做直播适配；GPU 优先级为“实时”时，OBS 合成和编码可能掉帧")
                                   : veyra.obsCompatActive
                                     ? (veyra.softwareUiActive
-                                        ? qsTr("生效中：GPU 优先级最高用“高”，界面软件绘制。OBS 可用游戏采集或 Veyra 虚拟摄像机；窗口采集选 Windows 图形捕获，会带上菜单和提示。")
-                                        : qsTr("GPU 优先级最高用“高”。重启 Veyra 后界面将使用软件绘制。"))
+                                        ? qsTr("生效中：GPU 优先级最高用“高”，界面软件绘制。OBS 可用游戏采集或 GoyraFX 虚拟摄像机；窗口采集选 Windows 图形捕获，会带上菜单和提示。")
+                                        : qsTr("GPU 优先级最高用“高”。重启 GoyraFX 后界面将使用软件绘制。"))
                                     : mode === "auto"
                                       ? qsTr("检测到 OBS 运行时自动生效：GPU 优先级最高用“高”，界面软件绘制")
                                       : qsTr("始终生效：GPU 优先级最高用“高”，界面软件绘制")
@@ -1490,7 +1490,7 @@ VPage {
                             }
                         }
                         DialogNote {
-                            text: qsTr("直播建议开启 Veyra 虚拟摄像机，在 OBS 中添加「视频采集设备」，选择 Veyra Virtual Camera。")
+                            text: qsTr("直播建议开启 GoyraFX 虚拟摄像机，在 OBS 中添加「视频采集设备」，选择 Veyra Virtual Camera。")
                         }
                         VRow {
                             // RivaTuner (MSI Afterburner's OSD), NVIDIA's in-game overlay and GamePP: see
@@ -1511,7 +1511,7 @@ VPage {
                                       ? qsTr("监控兼容绘制已启用：OSD 只显示在视频上；部分阴影与模糊简化")
                                       : automatic
                                         ? qsTr("启动时检测到小飞机（RTSS）、NVIDIA 信息浮窗或游戏加加就改用软件绘制界面，它们只显示在视频上")
-                                        : qsTr("界面始终用显卡绘制；小飞机 OSD 不在 Veyra 里显示；开着 NVIDIA 信息浮窗或游戏加加时可能卡死")
+                                        : qsTr("界面始终用显卡绘制；小飞机 OSD 不在 GoyraFX 里显示；开着 NVIDIA 信息浮窗或游戏加加时可能卡死")
                             VSeg {
                                 objectName: "set-overlay-compat"
                                 options: [{ id: "auto", label: qsTr("自动") }, { id: "off", label: qsTr("关闭") }]
@@ -1548,8 +1548,8 @@ VPage {
                             visible: fsr4Cap.win10Eligible === true
                             label: qsTr("Windows 10 FSR 4 ML 补帧解锁（实验）")
                             hint: agilityPresent
-                                  ? qsTr("已检测到 agility\\D3D12Core.dll（Shader Model 6.6）。开启并重启 Veyra 后，可在 Windows 10 + RX 9000 上尝试启用 FSR 4 ML 补帧；默认关闭。")
-                                  : qsTr("未检测到 agility\\D3D12Core.dll（DirectX 12 Agility SDK）。请先将微软签名的 D3D12Core.dll 放入程序目录的 agility 文件夹，再开启并重启 Veyra。")
+                                  ? qsTr("已检测到 agility\\D3D12Core.dll（Shader Model 6.6）。开启并重启 GoyraFX 后，可在 Windows 10 + RX 9000 上尝试启用 FSR 4 ML 补帧；默认关闭。")
+                                  : qsTr("未检测到 agility\\D3D12Core.dll（DirectX 12 Agility SDK）。请先将微软签名的 D3D12Core.dll 放入程序目录的 agility 文件夹，再开启并重启 GoyraFX。")
                             VSwitch {
                                 objectName: "set-fsr4-win10-unlock-switch"
                                 checked: veyra.preferences.fsr4Win10Unlock === true
@@ -1944,17 +1944,24 @@ VPage {
                         }
                         ColumnLayout {
                             spacing: 4
-                            VH1 { text: "Veyra" }
+                            VH1 { text: "GoyraFX" }
                             Text {
                                 text: qsTr("版本 ") + veyra.version
                                 color: Theme.t2
                                 font.family: Theme.fontUi
                                 font.pixelSize: Theme.fsBody
                             }
+                            Text {
+                                text: "Basado en Veyra 2.2.6 de Likely7 · GPL-3.0"
+                                color: Theme.t2
+                                font.family: Theme.fontUi
+                                font.pixelSize: Theme.fsSmall
+                            }
                         }
                     }
                     VGroup {
                         VRow {
+                            visible: false   // GoyraFX: sin canal de actualizaciones propio todavia
                             label: qsTr("下载线路")
                             hint: qsTr("镜像失败时自动改用 GitHub 直连。")
                             VSelect {
@@ -1970,6 +1977,7 @@ VPage {
                             }
                         }
                         VRow {
+                            visible: false
                             label: qsTr("检查更新")
                             hint: veyra.updates.latestVersion.length > 0
                                   ? qsTr("发现新版本 %1").arg(veyra.updates.latestVersion)
@@ -2007,6 +2015,7 @@ VPage {
                             }
                         }
                         VRow {
+                            visible: false
                             label: qsTr("反馈问题")
                             hint: qsTr("打开 GitHub Issues，诊断信息已自动复制")
                             VButton { text: qsTr("打开"); onClicked: veyra.openFeedbackPage() }
@@ -2039,8 +2048,8 @@ VPage {
                             VButton { objectName: "about-sponsor"; text: qsTr("前往"); onClicked: root.section = "sponsor" }
                         }
                         VRow {
-                            label: qsTr("交流群")
-                            hint: qsTr("群二维码在项目主页 README 里")
+                            label: "Veyra (Likely7)"
+                            hint: "github.com/Likely7/Veyra-NRVideo"
                             VButton { text: qsTr("查看"); onClicked: veyra.openProjectPage() }
                         }
                         VRow {

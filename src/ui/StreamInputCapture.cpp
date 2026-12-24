@@ -1055,7 +1055,7 @@ void StreamInputCapture::bind(int key, int modifiers) {
         return;
     }
     if (!Mapper::validBinding(encoded,mapper_.tuning().unlock!=0)) {
-        feedback_ = tr("此键用于系统或 Veyra 快捷键，请换一个键。");
+        feedback_ = tr("此键用于系统或 GoyraFX 快捷键，请换一个键。");
         emit mappingChanged();
         return;
     }

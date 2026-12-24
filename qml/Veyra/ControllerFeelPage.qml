@@ -653,7 +653,7 @@ ColumnLayout {
             }
             Hint {
                 visible: page.physicalAim
-                text: qsTr("游戏内灵敏度决定转速上限。能调的话，降低游戏死区、关闭加速、选线性曲线。改动后请重新设置 Veyra 中的游戏死区和曲线。")
+                text: qsTr("游戏内灵敏度决定转速上限。能调的话，降低游戏死区、关闭加速、选线性曲线。改动后请重新设置 GoyraFX 中的游戏死区和曲线。")
             }
         }
 

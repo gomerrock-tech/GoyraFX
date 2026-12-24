@@ -12,7 +12,7 @@ QString QmlPlayerBridge::recordingDirectory() const {
     const QString chosen = impl_->prefString("recordDir");
     if (!chosen.isEmpty()) return chosen;
     const QString videos = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
-    return QDir(videos.isEmpty() ? QDir::homePath() : videos).filePath(QStringLiteral("Veyra"));
+    return QDir(videos.isEmpty() ? QDir::homePath() : videos).filePath(QStringLiteral("GoyraFX"));
 }
 // 0 = automatic from the picture size and frame rate (LiveRecorder).
 int QmlPlayerBridge::recordingBitrateMbps() const { return std::clamp(impl_->prefInt("recordBitrateMbps", 0), 0, 400); }

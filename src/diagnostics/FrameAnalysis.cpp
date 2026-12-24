@@ -1667,8 +1667,8 @@ void rules(Context& c, const std::vector<HitchEvent>& events) {
     // R1 Smooth Motion (11-18): the driver doubles presents of this process.
     if (moduleLoaded(c, "NvPresent64.dll")) {
         const double calls = disp["presentCallsPerSecond"]["p50"].number(), dxgi = disp["dxgiPresentsPerSecond"]["p50"].number();
-        Finding f{"R1", "high", "NVIDIA Smooth Motion 正作用于 Veyra", "在 NVIDIA App → 图形 → 程序设置里对 Veyra（veyra_qml_ui.exe）关闭 Smooth Motion。",
-                  "驱动帧生成模块 NvPresent64.dll 已加载到 Veyra 进程" + (calls > 0 ? "；每秒 Present " + fmt(calls, 0) + " 次、DXGI 计数 " + fmt(dxgi, 0) : std::string()),
+        Finding f{"R1", "high", "NVIDIA Smooth Motion 正作用于 GoyraFX", "在 NVIDIA App → 图形 → 程序设置里对 GoyraFX（GoyraFX.exe）关闭 Smooth Motion。",
+                  "驱动帧生成模块 NvPresent64.dll 已加载到 GoyraFX 进程" + (calls > 0 ? "；每秒 Present " + fmt(calls, 0) + " 次、DXGI 计数 " + fmt(dxgi, 0) : std::string()),
                   "Driver frame generation doubles presents; VFG High then looks like ~30 fps (field 2026-11-18).", 100};
         add(c, f);
     }
@@ -1677,8 +1677,8 @@ void rules(Context& c, const std::vector<HitchEvent>& events) {
                                           std::pair{"GameTracker64.dll", "GamePP（游加加）"}}) {
         if (!moduleLoaded(c, module)) continue;
         const bool hurts = presentShare > 0.3 && hitchesPerMin > 1;
-        Finding f{"R2", hurts ? "high" : "medium", std::string(product) + " 注入了 Veyra",
-                  "关闭它，或在它的设置里把 veyra_qml_ui.exe 加入排除列表。",
+        Finding f{"R2", hurts ? "high" : "medium", std::string(product) + " 注入了 GoyraFX",
+                  "关闭它，或在它的设置里把 GoyraFX.exe 加入排除列表。",
                   std::string(module) + " 已加载" + (hurts ? "；卡顿中 " + fmt(presentShare * 100, 0) + "% 的额外时间花在送显调用上" : std::string()),
                   "Overlay hooks run inside Present; the 2026-11-21 case stalled Present ~60 s.", hurts ? 90.0 : 40.0};
         f.params["product"] = product;
@@ -1688,14 +1688,14 @@ void rules(Context& c, const std::vector<HitchEvent>& events) {
     // R3 Driver forced V-Sync off: immediate flips while unobstructed (11-21).
     const double scanP50 = disp["presentToScanoutP50Ms"]["p50"].number(-1);
     if (scanP50 >= 0 && scanP50 < 1.0 && disp["presentToScanoutP50Ms"]["n"].number() >= 10 && disp["vrrActiveSeconds"].number() == 0)
-        add(c, Finding{"R3", "medium", "驱动可能强制关闭了垂直同步（会撕裂）", "NVIDIA 控制面板 → 管理 3D 设置 → 程序设置：veyra_qml_ui.exe 的“垂直同步”改为“使用 3D 应用程序设置”。",
+        add(c, Finding{"R3", "medium", "驱动可能强制关闭了垂直同步（会撕裂）", "NVIDIA 控制面板 → 管理 3D 设置 → 程序设置：GoyraFX.exe 的“垂直同步”改为“使用 3D 应用程序设置”。",
                        "送显到上屏的中位时间 " + fmt(scanP50, 2) + " ms（固定刷新下正常应接近一个刷新周期）", "Present-to-scanout P50 < 1 ms at fixed refresh = immediate flips.", 45});
     // R4 Display VRR follows Veyra although Veyra's own VRR is off (11-06/11-20).
     const double vrrSeconds = disp["vrrActiveSeconds"].number(), vrrSampled = disp["vrrSampledSeconds"].number();
     const bool veyraVrr = c.snapshot["interface"]["variableRefresh"].boolean(false);
     if (vrrSampled >= 10 && vrrSeconds / vrrSampled > 0.5 && !veyraVrr)
-        add(c, Finding{"R4", hitchesPerMin > 2 ? "medium" : "info", "显示器的可变刷新正在跟随 Veyra",
-                       "若画面闪烁或果冻感：在 NVIDIA 控制面板对 Veyra 设“显示器技术：固定刷新”，或在 Veyra 里开启可变刷新开关让送显匹配。",
+        add(c, Finding{"R4", hitchesPerMin > 2 ? "medium" : "info", "显示器的可变刷新正在跟随 GoyraFX",
+                       "若画面闪烁或果冻感：在 NVIDIA 控制面板对 GoyraFX 设“显示器技术：固定刷新”，或在 GoyraFX 里开启可变刷新开关让送显匹配。",
                        "可变刷新生效 " + fmt(vrrSeconds, 0) + "/" + fmt(vrrSampled, 0) + " 秒", "Driver VRR follows uneven presents; flicker/overdrive cases 11-06, 11-20.", 35});
     // R5 Periodic hitches (beat between output rate and refresh, 11-01).
     if (c.hitchOnsets.size() >= 4) {
@@ -1825,7 +1825,7 @@ void rules(Context& c, const std::vector<HitchEvent>& events) {
     const double vram = lg["vramMiB"]["max"].number(0), budget = lg["vramBudgetMiB"]["p50"].number(0);
     if (budget > 0 && vram > 0.9 * budget)
         add(c, Finding{"R16", "medium", "显存紧张", "降低处理分辨率或补帧档位，关闭同时运行的游戏或其他占显存的程序。",
-                       "Veyra 显存最高 " + fmt(vram, 0) + " MiB，预算 " + fmt(budget, 0) + " MiB", "VRAM over 90% of the budget.", 45});
+                       "GoyraFX 显存最高 " + fmt(vram, 0) + " MiB，预算 " + fmt(budget, 0) + " MiB", "VRAM over 90% of the budget.", 45});
     // R17 The interface's 1% low steps while the frame time distribution is stable.
     const double swingP99 = report["summary"]["low1P99Swing"].number(0), swingAvg = report["summary"]["low1AvgSwing"].number(0);
     if (swingP99 > 0.2 && swingAvg < swingP99 * 0.5)
@@ -2275,7 +2275,7 @@ int compare(const fs::path& a, const fs::path& b, const fs::path& outDir, const 
     metric("discardedGeneratedShare", "生成帧丢弃比例", ra["frameGeneration"]["discardedGeneratedShare"], rb["frameGeneration"]["discardedGeneratedShare"], false);
     metric("scanoutP50", "送显→上屏 P50 ms", ra["display"]["presentToScanoutP50Ms"]["p50"], rb["display"]["presentToScanoutP50Ms"]["p50"], false);
     metric("cpuTotalMean", "系统 CPU 平均 %", ra["telemetry"]["cpu_total"]["mean"], rb["telemetry"]["cpu_total"]["mean"], false);
-    metric("gpuVeyraMean", "Veyra GPU 占用平均 %", ra["telemetry"]["gpu_veyra_max"]["mean"], rb["telemetry"]["gpu_veyra_max"]["mean"], false);
+    metric("gpuVeyraMean", "GoyraFX GPU 占用平均 %", ra["telemetry"]["gpu_veyra_max"]["mean"], rb["telemetry"]["gpu_veyra_max"]["mean"], false);
     // Stage P95s present on either side.
     for (const char* group : {"gpuMs", "cpuMs"}) {
         std::set<std::string> stages;

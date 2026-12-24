@@ -415,7 +415,7 @@ public:
             checkDrs(call<DrsHandle, DrsProfile*, DrsHandle*>(0xCC176068u, session, info.get(), &profile));
 
             auto app = makeVersionedDrs<DrsApplication>();
-            if (!copyWideString(app->name, state.executable) || !copyWideString(app->friendly, L"Veyra")) {
+            if (!copyWideString(app->name, state.executable) || !copyWideString(app->friendly, L"GoyraFX")) {
                 throw DrsFailure{NvidiaPowerProfileStatus::InvalidPath, 0};
             }
             checkDrs(call<DrsHandle, DrsHandle, DrsApplication*>(0x4347A9DEu, session, profile, app.get()));

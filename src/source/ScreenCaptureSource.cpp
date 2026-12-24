@@ -415,7 +415,7 @@ bool ScreenCaptureSource::open(const SourceOpenDesc& desc){
     try{
         if(!ScreenCaptureOptions::parse(desc.path,p.options)||!desc.d3d12Device)throw winrt::hresult_error(E_INVALIDARG,L"屏幕采集参数无效");
         const auto& o=p.options;HWND window=o.kind==ScreenTargetKind::Window?reinterpret_cast<HWND>(o.target):nullptr;
-        if(window){GetWindowThreadProcessId(window,&p.targetPid);if(!IsWindow(window)||p.targetPid==GetCurrentProcessId())throw winrt::hresult_error(E_INVALIDARG,L"窗口已关闭或属于 Veyra");}
+        if(window){GetWindowThreadProcessId(window,&p.targetPid);if(!IsWindow(window)||p.targetPid==GetCurrentProcessId())throw winrt::hresult_error(E_INVALIDARG,L"窗口已关闭或属于 GoyraFX");}
         HMONITOR monitor=window?MonitorFromWindow(window,MONITOR_DEFAULTTONEAREST):reinterpret_cast<HMONITOR>(o.target);
         p.otherDesktop=window&&vdesk::shellCloaked(window);
         if(p.otherDesktop)log::info("screen","target window is on another virtual desktop; WGC captures it while that desktop is hidden");
@@ -443,7 +443,7 @@ bool ScreenCaptureSource::open(const SourceOpenDesc& desc){
                 const char* op=window?"CreateForWindow":"CreateForMonitor";
                 if(window&&createHr==E_ACCESSDENIED){
                     log::error("screen",std::format("{} hr=0x{:08X} (STA; target window may be elevated/UIPI-blocked or DRM/protected)",op,uint32_t(createHr)));
-                    throw winrt::hresult_error(createHr,L"无法采集此窗口：目标窗口可能以管理员权限运行（请尝试以管理员身份运行 Veyra），或启用了防截屏 / DRM 保护");
+                    throw winrt::hresult_error(createHr,L"无法采集此窗口：目标窗口可能以管理员权限运行（请尝试以管理员身份运行 GoyraFX），或启用了防截屏 / DRM 保护");
                 }
                 check(createHr,op);
             }

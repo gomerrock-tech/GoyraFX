@@ -14,7 +14,7 @@ namespace veyra::ui {
 QString QmlPlayerBridge::statusText() const {
     const auto& snapshot = impl_->snapshot;
     if (snapshot.captureDriverWaitMs) {
-        return tr("采集卡驱动响应缓慢（已等待 %1 秒）。可以停止采集或退出 Veyra。")
+        return tr("采集卡驱动响应缓慢（已等待 %1 秒）。可以停止采集或退出 GoyraFX。")
             .arg(snapshot.captureDriverWaitMs / 1000);
     }
     return uiText(snapshot.status);

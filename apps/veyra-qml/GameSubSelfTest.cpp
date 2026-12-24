@@ -63,7 +63,7 @@ int runGameSubSelfTest(int argc, char** argv) {
     const auto args = app.arguments();
     const bool testGap = args.size() == 5 && args[4] == QStringLiteral("--pcm-gap");
     if (args.size() != 4 && !testGap) {
-        std::fputs("Usage: veyra_qml_ui.exe --gamesub-self-test <48 kHz stereo PCM16 WAV> <result.json> [--pcm-gap]\n", stderr);
+        std::fputs("Usage: GoyraFX.exe --gamesub-self-test <48 kHz stereo PCM16 WAV> <result.json> [--pcm-gap]\n", stderr);
         return 2;
     }
     QJsonObject result{{"version", VEYRA_GAMESUB_SELFTEST_VERSION},

@@ -19,7 +19,7 @@ namespace veyra::ui {
 // Menu action only. The matched endpoint is stored using the normal capture settings.
 constexpr int kMatchElgatoAudio = std::numeric_limits<int>::min();
 static QString captureProbeExe() {
-    return QCoreApplication::applicationDirPath() + QStringLiteral("/veyra_qml_ui.exe");
+    return QCoreApplication::applicationDirPath() + QStringLiteral("/GoyraFX.exe");
 }
 namespace {
 struct SurroundProbeKey {
@@ -342,7 +342,7 @@ QVariantList QmlPlayerBridge::captureAudioInputs() const {
     }
     for (size_t i = 0; i < impl_->captureAudio.size(); ++i) {
         const auto& device = impl_->captureAudio[i];
-        const auto label = device.virtualSpeaker ? tr("Veyra 虚拟扬声器 · %1").arg(utf8Of(device.name))
+        const auto label = device.virtualSpeaker ? tr("GoyraFX 虚拟扬声器 · %1").arg(utf8Of(device.name))
             : QStringLiteral("[%1] %2").arg(device.wasapi ? QStringLiteral("WASAPI") : QStringLiteral("DirectShow"), utf8Of(device.name));
         out << QVariantMap{{"id", int(i)}, {"label", label}};
     }
@@ -649,7 +649,7 @@ void QmlPlayerBridge::tickCapture() {
             // Keep ownership of the worker. A driver call can still return,
             // and a second concurrent probe could contend for the same filter.
             i.captureQueryTimedOut = true;
-            i.captureStatus = tr("采集设备查询超时。请关闭占用采集卡的软件。如果驱动一直未返回，请重启 Veyra。");
+            i.captureStatus = tr("采集设备查询超时。请关闭占用采集卡的软件。如果驱动一直未返回，请重启 GoyraFX。");
             log::warn("capture-query", std::format("driver query deadline exceeded kind={} elapsedMs=12000",i.captureQueryKind));
             emit captureChanged();
         }

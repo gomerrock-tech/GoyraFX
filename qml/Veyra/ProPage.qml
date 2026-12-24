@@ -1322,7 +1322,7 @@ VPage {
                             // Built only while hovered: modelData is a new map every snapshot.
                             ToolTip.text: !stageValueHover.hovered ? ""
                                 : modelData.sdk && !modelData.measured
-                                ? qsTr("XeSS 在 SDK 内部生成帧，Veyra 无法单独计时这一步")
+                                ? qsTr("XeSS 在 SDK 内部生成帧，GoyraFX 无法单独计时这一步")
                                 : modelData.label + " · " + qsTr("平均 ") + modelData.ms.toFixed(2) + " ms · P95 " + (modelData.p95 || 0).toFixed(2) + qsTr(" ms（最近一秒）")
                             color: modelData.measured ? Theme.t1 : Theme.t3
                             font.family: Theme.fontMono
@@ -2663,7 +2663,7 @@ VPage {
                                     Text {
                                         Layout.fillWidth: true
                                         wrapMode: Text.WordWrap
-                                        text: qsTr("NVIDIA VFG SDK 1.3.0 的中档模型在部分 RTX 40 冷启动驱动状态下可能触发 CUDA 700 显存故障。建议优先选用「高」「高+低」或「低」档；若中档异常，可在设备管理器重启显卡设备或重启 Veyra 后改用高/低档。")
+                                        text: qsTr("NVIDIA VFG SDK 1.3.0 的中档模型在部分 RTX 40 冷启动驱动状态下可能触发 CUDA 700 显存故障。建议优先选用「高」「高+低」或「低」档；若中档异常，可在设备管理器重启显卡设备或重启 GoyraFX 后改用高/低档。")
                                         color: Theme.t2
                                         font.family: Theme.fontUi
                                         font.pixelSize: Theme.fsSmall

@@ -139,7 +139,7 @@ void prepareGameSub(const fs::path& root) {
             && readSmallFile(ready) == token && plainPath(manifest, false)) return;
     }
     // Subtitle data is optional. A damaged download should not block playback.
-    MessageBoxW(nullptr, L"游戏字幕资源还原失败。请检查磁盘空间或重新解压完整的便携包。Veyra 将继续打开。\n"
+    MessageBoxW(nullptr, L"游戏字幕资源还原失败。请检查磁盘空间或重新解压完整的便携包。GoyraFX 将继续打开。\n"
                 L"GameSub resources could not be prepared. Check free space or extract the complete portable ZIP again. Veyra will continue opening.",
                 L"Veyra", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND);
 }
@@ -254,12 +254,12 @@ bool instanceNotice(instance::Notice notice, DWORD pid, const fs::path& dump) {
               L"If you use a USB capture card, reconnect it and open Veyra again; otherwise check and end this process in Task Manager, or restart Windows if the problem persists.";
     } else if (notice == instance::Notice::Hung) {
         message = identifier
-            + L" 未响应。请在任务管理器中检查并结束该进程，然后重新打开 Veyra。\n\n"
+            + L" 未响应。请在任务管理器中检查并结束该进程，然后重新打开 GoyraFX。\n\n"
             + identifier + L" is not responding. Check and end this process in Task Manager, then open Veyra again.";
     } else if (notice == instance::Notice::StartingOrClosing) {
-        message = L"Veyra 正在打开或退出。请稍候再试。\nVeyra is starting or closing. Wait a moment and try again.";
+        message = L"GoyraFX 正在打开或退出。请稍候再试。\nGoyraFX is starting or closing. Wait a moment and try again.";
     } else {
-        message = L"Veyra 已经打开。请切换到原窗口继续使用。\nVeyra is already open. Switch to its window to continue.";
+        message = L"GoyraFX 已经打开。请切换到原窗口继续使用。\nGoyraFX is already open. Switch to its window to continue.";
     }
     if (!dump.empty()) message += L"\n\n反馈时请附上以下转储文件。\nAttach this dump when reporting the issue.\n" + dump.wstring();
     showError(message.c_str());
@@ -341,7 +341,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     // Clean up previous self-updated launcher backup if present.
     if (plainPath(root / oldLauncherName, false)) DeleteFileW((root / oldLauncherName).c_str());
     if (packageFlavor(root).empty() || !plainPath(root / versionState, false))
-        return showError(L"便携包文件不完整，请重新解压。\nExtract the complete Veyra portable ZIP.");
+        return showError(L"便携包文件不完整，请重新解压。\nExtract the complete GoyraFX portable ZIP.");
 
     int count = 0;
     auto* wide = CommandLineToArgvW(GetCommandLineW(), &count);
@@ -375,7 +375,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         if (lockError == ERROR_SHARING_VIOLATION && instance::reportStalledOwnerFromStamp(profile, logs, instanceNotice)) return 0;
     }
     if (lockError == ERROR_SHARING_VIOLATION)
-        return showError(L"这份 Veyra 正在运行或更新。\nThis copy of Veyra is running or updating.");
+        return showError(L"这份 GoyraFX 正在运行或更新。\nThis copy of GoyraFX is running or updating.");
     if (lockError != ERROR_SUCCESS) {
         const auto active = activeVersionDirectory(root, installedVersions(root));
         const auto path = root / L".veyra-running.lock";
@@ -387,7 +387,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     }
 
     auto state = installedVersions(root);
-    if (state.current.empty()) return showError(L"便携包版本记录损坏。\nInvalid Veyra version record.");
+    if (state.current.empty()) return showError(L"便携包版本记录损坏。\nInvalid GoyraFX version record.");
 
     // A direct extraction of the compatibility ZIP is the one case where
     // 2.2.6 still has a plain versions/<version> folder. The signed update

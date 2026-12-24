@@ -1572,7 +1572,7 @@ Window {
                                                 RowLayout {
                                                     Layout.fillWidth: true
                                                     spacing: 6
-                                                    Text { text: qsTr("Veyra 调谐预设"); color: Theme.t3; font.family: Theme.fontUi; font.pixelSize: 11 }
+                                                    Text { text: qsTr("GoyraFX 调谐预设"); color: Theme.t3; font.family: Theme.fontUi; font.pixelSize: 11 }
                                                     Repeater {
                                                         model: [
                                                             { id: "default", label: qsTr("原厂均衡") },

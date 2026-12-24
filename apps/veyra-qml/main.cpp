@@ -530,7 +530,7 @@ void showFatalStartupError(bool quiet, const std::wstring& chinese, const std::w
     std::wstring message = chinese + L"\n" + english;
     if (!detail.empty()) message += L"\n\n" + QString::fromUtf8(detail.data(), int(detail.size())).toStdWString();
     if (!logPath.empty()) message += /* i18n: bilingual */ L"\n\n日志文件 / Log file:\n" + logPath.wstring();
-    MessageBoxW(nullptr, message.c_str(), L"Veyra", MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
+    MessageBoxW(nullptr, message.c_str(), L"GoyraFX", MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
 }
 } // namespace
 
@@ -743,22 +743,22 @@ static int runApplication(int argc, char** argv, QString& restartProgram, QStrin
         const char* source = nullptr;
         switch (notice) {
         case instance::Notice::StartingOrClosing:
-            source = "Veyra 正在打开或退出。请稍候再试。";
+            source = "GoyraFX 正在打开或退出。请稍候再试。";
             break;
         case instance::Notice::AlreadyOpen:
-            source = "Veyra 已经打开。请切换到原窗口继续使用。";
+            source = "GoyraFX 已经打开。请切换到原窗口继续使用。";
             break;
         case instance::Notice::Hung:
-            source = "Veyra（PID %1）未响应。请在任务管理器中检查此进程后重试。";
+            source = "GoyraFX（PID %1）未响应。请在任务管理器中检查此进程后重试。";
             break;
         case instance::Notice::ConfirmEnd:
-            source = "Veyra（PID %1）未响应。结束进程可能丢失正在写入的录制。是否结束它并重新打开 Veyra？";
+            source = "GoyraFX（PID %1）未响应。结束进程可能丢失正在写入的录制。是否结束它并重新打开 GoyraFX？";
             break;
         case instance::Notice::EndPending:
-            source = "旧的 Veyra（PID %1）仍未退出，Windows 可能还在等待设备操作结束。如果使用 USB 采集卡，请重新插拔后再打开。问题仍在时请重启电脑。";
+            source = "旧的 GoyraFX（PID %1）仍未退出，Windows 可能还在等待设备操作结束。如果使用 USB 采集卡，请重新插拔后再打开。问题仍在时请重启电脑。";
             break;
         case instance::Notice::EndFailed:
-            source = "Windows 无法确认 Veyra（PID %1）已退出。请在任务管理器中查看此进程。";
+            source = "Windows 无法确认 GoyraFX（PID %1）已退出。请在任务管理器中查看此进程。";
             break;
         }
         if (!source) return false;
@@ -775,7 +775,7 @@ static int runApplication(int argc, char** argv, QString& restartProgram, QStrin
         const UINT flags = (notice == instance::Notice::ConfirmEnd
             ? MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING : MB_OK | MB_ICONINFORMATION)
             | MB_SETFOREGROUND | MB_TOPMOST;
-        return MessageBoxW(nullptr, reinterpret_cast<LPCWSTR>(message.utf16()), L"Veyra", flags) == IDYES;
+        return MessageBoxW(nullptr, reinterpret_cast<LPCWSTR>(message.utf16()), L"GoyraFX", flags) == IDYES;
     };
     wchar_t logOverride[32768]{};
     const auto overrideLength = GetEnvironmentVariableW(L"VEYRA_LOG_FILE", logOverride, 32768);
@@ -989,8 +989,8 @@ static int runApplication(int argc, char** argv, QString& restartProgram, QStrin
     };
     static NoKeyMenuFilter noKeyMenu;
     app.installNativeEventFilter(&noKeyMenu);
-    app.setApplicationName(QStringLiteral("Veyra"));
-    app.setOrganizationName(QStringLiteral("Veyra"));
+    app.setApplicationName(QStringLiteral("GoyraFX"));
+    app.setOrganizationName(QStringLiteral("GoyraFX"));
     veyra::log::info("app", "Veyra QML session started");
     logStartupStage(startupOrigin, "qapplication-ready");
 
@@ -1011,7 +1011,7 @@ static int runApplication(int argc, char** argv, QString& restartProgram, QStrin
             veyra::log::error("app", "2.0.0 data migration failed: " + migration.error);
             showFatalStartupError(quietStartupFailure,
                                   /* i18n: bilingual */ L"配置数据目录初始化失败，请检查安装/数据目录权限。",
-                                  L"Failed to initialize the Veyra data directory. Check folder permissions.",
+                                  L"Failed to initialize the GoyraFX data directory. Check folder permissions.",
                                   logPath, migration.error);
             return 2;
         }
@@ -1105,7 +1105,7 @@ static int runApplication(int argc, char** argv, QString& restartProgram, QStrin
                 wchar_t progData[32768]{};
                 const DWORD n = GetEnvironmentVariableW(L"ProgramData", progData, 32768);
                 if (n > 0 && n < 32768) {
-                    const QString fallbackRoot = QString::fromWCharArray(progData, int(n)) + QStringLiteral("\\Veyra\\qmlcache");
+                    const QString fallbackRoot = QString::fromWCharArray(progData, int(n)) + QStringLiteral("\\GoyraFX\\qmlcache");
                     const QString fallbackDir = QDir(fallbackRoot).filePath(QStringLiteral("qmlcache-") + cache.digest);
                     local = tryAnsiPath(fallbackDir);
                     if (!local.isEmpty()) activeRoot = fallbackRoot;
@@ -1290,7 +1290,7 @@ static int runApplication(int argc, char** argv, QString& restartProgram, QStrin
         veyra::log::error("qml", "no root object: the QML module failed to load");
         showFatalStartupError(quietStartupFailure,
                               /* i18n: bilingual */ L"界面模块加载失败，安装文件可能不完整。请重新解压或使用官方安装包修复。",
-                              L"Failed to load the Veyra QML interface. Re-extract the package or repair with the official installer.",
+                              L"Failed to load the GoyraFX QML interface. Re-extract the package or repair with the official installer.",
                               logPath);
         return 1;
     }
@@ -1300,7 +1300,7 @@ static int runApplication(int argc, char** argv, QString& restartProgram, QStrin
         veyra::log::error("qml", "root object is not a window");
         showFatalStartupError(quietStartupFailure,
                               /* i18n: bilingual */ L"主窗口创建失败，请检查日志并修复安装。",
-                              L"Failed to create the main Veyra window. Check the log file and repair the installation.",
+                              L"Failed to create the main GoyraFX window. Check the log file and repair the installation.",
                               logPath);
         return 1;
     }
@@ -1826,7 +1826,7 @@ int main(int argc, char** argv) {
                 const std::wstring message = /* i18n: bilingual */ L"无法启动根目录的 Veyra.exe，可能已被删除或被安全软件拦截。\n请检查 Windows 安全中心的保护历史记录，或使用官方安装包修复。\n\n"
                     L"Could not start Veyra.exe. It may be missing or blocked by security software. Check Protection history or repair with the official installer.\n\n"
                     + launcherPath.wstring();
-                MessageBoxW(nullptr, message.c_str(), L"Veyra", MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
+                MessageBoxW(nullptr, message.c_str(), L"GoyraFX", MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
                 return 1;
             }
         }
@@ -1860,7 +1860,7 @@ int main(int argc, char** argv) {
     if (result != 42 || program.isEmpty()) return result;
     // Player, QML engine and QApplication have all been destroyed.
     if (QProcess::startDetached(program, arguments)) return 0;
-    MessageBoxW(nullptr, L"设置已保存，但自动重启失败。请重新打开软件。\nSettings saved. Automatic restart failed; please reopen Veyra.",
-                L"Veyra", MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
+    MessageBoxW(nullptr, L"设置已保存，但自动重启失败。请重新打开软件。\nSettings saved. Automatic restart failed; please reopen GoyraFX.",
+                L"GoyraFX", MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
     return 1;
 }

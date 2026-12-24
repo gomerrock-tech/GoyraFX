@@ -224,7 +224,7 @@ QString localizeNrLabRecipeError(const std::string& raw) {
     if (sv == "Invalid legacy Model Lab slot") return QmlPlayerBridge::tr("无效的旧版配置槽位编号");
     if (sv == "Model Lab recipe is empty") return QmlPlayerBridge::tr("剪贴板或配方内容为空");
     if (sv == "Unsupported Model Lab recipe version") return QmlPlayerBridge::tr("不支持的权重配方版本");
-    if (sv == "Select the current recipe to import Veyra Model Lab text") return QmlPlayerBridge::tr("导入 Veyra 权重配方请选择当前槽位");
+    if (sv == "Select the current recipe to import Veyra Model Lab text") return QmlPlayerBridge::tr("导入 GoyraFX 权重配方请选择当前槽位");
     if (sv == "Legacy Model Lab recipes require model A") return QmlPlayerBridge::tr("旧版配置仅支持模型 A（关闭性能优先模型）");
     return QString::fromUtf8(raw.data(), qsizetype(raw.size()));
 }

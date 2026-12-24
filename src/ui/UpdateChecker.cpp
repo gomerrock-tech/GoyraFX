@@ -10,6 +10,9 @@
 
 namespace veyra::ui {
 namespace {
+// GoyraFX: el canal de versiones apunta a Veyra y sustituiria este programa.
+// Activar solo cuando GoyraFX publique sus propias versiones.
+constexpr bool kUpdatesEnabled = false;
 constexpr qsizetype maxBody = 128 * 1024;
 QVersionNumber versionNumber(const QString& text, bool local) {
     static const QRegularExpression stable(QStringLiteral("^v?([0-9]+\\.[0-9]+\\.[0-9]+)$"));
@@ -36,6 +39,7 @@ UpdateChecker::~UpdateChecker() {
     }
 }
 void UpdateChecker::startAutomaticCheck() {
+    if (!kUpdatesEnabled) return;
     if (currentVersion_.endsWith(QLatin1String("-RadioSub")) || currentVersion_.contains(QLatin1String("-GameSub-"))) return;
     if (automaticScheduled_ || QCoreApplication::arguments().contains(QStringLiteral("--portable-update-probe"))) return;
     automaticScheduled_ = true;
@@ -50,6 +54,7 @@ void UpdateChecker::setDownloadRoute(veyra::portable::DownloadRoute route) {
 }
 void UpdateChecker::check(bool manual) {
     // A private player must not be replaced by an official update without GameSub.
+    if (!kUpdatesEnabled) return;
     if (currentVersion_.endsWith(QLatin1String("-RadioSub")) || currentVersion_.contains(QLatin1String("-GameSub-"))) return;
     if (checking()) { manual_ = manual_ || manual; return; }
     manual_ = manual;

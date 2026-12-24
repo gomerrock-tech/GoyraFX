@@ -309,7 +309,7 @@ struct VirtualCamera::State {
             if(installing){why=L"正在安装摄像机组件，请等待";return false;}
             std::error_code ec;
             if(!std::filesystem::is_regular_file(file,ec)){
-                why=L"虚拟摄像机组件不完整，请完整解压Veyra软件包";
+                why=L"虚拟摄像机组件不完整，请完整解压GoyraFX软件包";
                 return false;
             }
             std::lock_guard text(textMutex);
@@ -467,12 +467,12 @@ bool VirtualCamera::start(uint32_t rate,std::wstring& error){
     const auto x64=directory/L"veyra-virtualcam64.dll",x86=directory/L"veyra-virtualcam32.dll";
     std::error_code ec;
     if(!std::filesystem::is_regular_file(x64,ec)||!std::filesystem::is_regular_file(x86,ec)){
-        error=L"虚拟摄像机组件不完整，请完整解压Veyra软件包";s.fail(error);return false;
+        error=L"虚拟摄像机组件不完整，请完整解压GoyraFX软件包";s.fail(error);return false;
     }
     SetLastError(0);HANDLE owner=CreateMutexW(nullptr,FALSE,L"Local\\VeyraVirtualCameraProducerV1");
     const DWORD last=GetLastError();
     if(!owner||last==ERROR_ALREADY_EXISTS){
-        if(owner)CloseHandle(owner);error=L"另一个Veyra实例已启用虚拟摄像机";s.fail(error);return false;
+        if(owner)CloseHandle(owner);error=L"另一个GoyraFX实例已启用虚拟摄像机";s.fail(error);return false;
     }
     s.systemInstalled=machineRegistered();
     s.systemOutdated=s.systemInstalled.load()&&!machineCurrent();

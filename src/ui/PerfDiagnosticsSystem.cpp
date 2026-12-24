@@ -325,7 +325,7 @@ QJsonObject processInfo() {
         process.dwSize = sizeof(process);
         std::map<QString, QString> seen;
         for (BOOL found = Process32FirstW(raw, &process); found; found = Process32NextW(raw, &process)) {
-            if (_wcsicmp(process.szExeFile, L"veyra_qml_ui.exe") == 0 && process.th32ProcessID != GetCurrentProcessId()) ++otherVeyra;
+            if (_wcsicmp(process.szExeFile, L"GoyraFX.exe") == 0 && process.th32ProcessID != GetCurrentProcessId()) ++otherVeyra;
             for (const auto& k : kProcesses)
                 if (matches(process.szExeFile, k)) seen[wide(process.szExeFile)] = QString::fromUtf8(k.product);
         }

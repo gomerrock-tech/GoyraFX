@@ -211,7 +211,7 @@ Item {
     Text {
         x: intro.titleX + (intro.titleTarget.width - width) / 2
         y: intro.titleY
-        text: "Veyra NR Video"
+        text: "GoyraFX"
         color: "#14171F"
         font.family: Theme.fontUi
         font.pixelSize: Theme.fsH1

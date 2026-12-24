@@ -224,10 +224,10 @@ QVariantMap buildScanoutSummary(const QJsonObject& scanout, bool noFrames) {
 // in Chinese with the same rule IDs (docs/PERF_DIAGNOSTICS.md).
 std::pair<QString, QString> findingText(const QString& id, const QJsonObject& params) {
     using P = PerfDiagnostics;
-    if (id == QLatin1String("R1")) return {P::tr("NVIDIA Smooth Motion 正作用于 Veyra"), P::tr("在 NVIDIA App → 图形 → 程序设置里对 Veyra（veyra_qml_ui.exe）关闭 Smooth Motion。")};
-    if (id == QLatin1String("R2")) return {P::tr("%1 注入了 Veyra").arg(params.value(QStringLiteral("product")).toString()), P::tr("关闭它，或在它的设置里把 veyra_qml_ui.exe 加入排除列表。")};
-    if (id == QLatin1String("R3")) return {P::tr("驱动可能强制关闭了垂直同步（会撕裂）"), P::tr("NVIDIA 控制面板 → 管理 3D 设置 → 程序设置：把 veyra_qml_ui.exe 的“垂直同步”改为“使用 3D 应用程序设置”。")};
-    if (id == QLatin1String("R4")) return {P::tr("显示器的可变刷新正在跟随 Veyra"), P::tr("若画面闪烁或有果冻感：在 NVIDIA 控制面板对 Veyra 设“显示器技术：固定刷新”，或在 Veyra 里开启可变刷新。")};
+    if (id == QLatin1String("R1")) return {P::tr("NVIDIA Smooth Motion 正作用于 GoyraFX"), P::tr("在 NVIDIA App → 图形 → 程序设置里对 GoyraFX（GoyraFX.exe）关闭 Smooth Motion。")};
+    if (id == QLatin1String("R2")) return {P::tr("%1 注入了 GoyraFX").arg(params.value(QStringLiteral("product")).toString()), P::tr("关闭它，或在它的设置里把 GoyraFX.exe 加入排除列表。")};
+    if (id == QLatin1String("R3")) return {P::tr("驱动可能强制关闭了垂直同步（会撕裂）"), P::tr("NVIDIA 控制面板 → 管理 3D 设置 → 程序设置：把 GoyraFX.exe 的“垂直同步”改为“使用 3D 应用程序设置”。")};
+    if (id == QLatin1String("R4")) return {P::tr("显示器的可变刷新正在跟随 GoyraFX"), P::tr("若画面闪烁或有果冻感：在 NVIDIA 控制面板对 GoyraFX 设“显示器技术：固定刷新”，或在 GoyraFX 里开启可变刷新。")};
     if (id == QLatin1String("R5")) return {P::tr("卡顿按固定周期出现（约每 %1 秒）").arg(params.value(QStringLiteral("periodSeconds")).toDouble(), 0, 'f', 1), P::tr("通常是输出帧率与屏幕刷新率不成整数倍造成的拍频：让输出帧率等于刷新率或其整数分之一，或开启可变刷新。")};
     if (id == QLatin1String("R6")) return {P::tr("采集卡送帧时间不均匀"), P::tr("换 USB 口（直连机身 USB 3）或换线，关闭 USB 选择性暂停；可换一张采集卡对比。")};
     if (id == QLatin1String("R7")) return {P::tr("采集卡时钟与系统时钟漂移"), P::tr("长时间运行后若帧率减半，拔插采集卡即可恢复；可向采集卡厂商反馈。")};
@@ -375,9 +375,9 @@ bool PerfDiagnostics::begin(const QString& root, int seconds, bool quiet) {
     findings_.clear(); scanoutSummary_.clear(); headline_.clear(); zip_.clear(); events_ = {}; marks_ = 0; changeCounts_.clear();
     quiet_ = quiet;
     QDir rootDir(root);
-    QString name = QStringLiteral("Veyra诊断_%1").arg(stamp());
+    QString name = QStringLiteral("GoyraFX诊断_%1").arg(stamp());
     for (int n = 2; rootDir.exists(name) || QFileInfo::exists(rootDir.filePath(name + QStringLiteral(".zip"))); ++n)
-        name = QStringLiteral("Veyra诊断_%1-%2").arg(stamp()).arg(n);
+        name = QStringLiteral("GoyraFX诊断_%1-%2").arg(stamp()).arg(n);
     if (!rootDir.mkpath(QStringLiteral("."))) {
         setState(QStringLiteral("failed"), tr("无法创建诊断文件夹：%1").arg(QDir::toNativeSeparators(rootDir.filePath(name))));
         return false;

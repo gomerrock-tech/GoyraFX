@@ -668,7 +668,7 @@ ColumnLayout {
                 color: Theme.t1
                 font.pixelSize: Theme.fsBody
             }
-            PanelText { text: qsTr("离开 Veyra 后，实体手柄仍会控制主机。") }
+            PanelText { text: qsTr("离开 GoyraFX 后，实体手柄仍会控制主机。") }
         }
         PanelToggle {
             objectName: "controller-panel-connection-background"

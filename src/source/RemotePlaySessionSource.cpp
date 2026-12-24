@@ -75,7 +75,7 @@ std::wstring sessionFailureDetail(const remoteplay::NativeSnapshot& native, int 
         message+=L"请结束其他远程游玩会话，等待主机释放连接后重试。";
         break;
     case Advice::Version:
-        message+=L"主机报告远程游玩协议版本不匹配，请检查主机系统和 Veyra 版本。";
+        message+=L"主机报告远程游玩协议版本不匹配，请检查主机系统和 GoyraFX 版本。";
         break;
     case Advice::NetworkTimeout:
         message+=L"连接主机会话超时或网络中断，请检查主机是否在线、与电脑处于同一网络且未被防火墙拦截后重试。";

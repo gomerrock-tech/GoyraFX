@@ -1461,7 +1461,7 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
             };
             constexpr auto vfgLowWarning=L"当前显卡和驱动的 VFG 中档发生显存访问错误，已避开中档（改用低档或关闭自动调控）。";
             constexpr auto vfgHighAutoWarning=L"当前显卡和驱动的 VFG 中档发生显存访问错误，已关闭自动降档以保持高档运行。";
-            constexpr auto vfgCudaPoisonSuffix=L"；本次进程内 CUDA 上下文已受损，请重启 Veyra 后即可正常使用 VFG 高档或低档";
+            constexpr auto vfgCudaPoisonSuffix=L"；本次进程内 CUDA 上下文已受损，请重启 GoyraFX 后即可正常使用 VFG 高档或低档";
             const auto vfgFaultWarningText=[&](bool keptHigh,bool poisoned){
                 std::wstring msg=keptHigh?vfgHighAutoWarning:vfgLowWarning;
                 if(poisoned)msg+=vfgCudaPoisonSuffix;
@@ -3219,7 +3219,7 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                 if(exhausted){
                     const auto& reason=captureDisconnectReason.empty()?detail:captureDisconnectReason;
                     std::wstring message=decision.limit==CaptureReconnectBudget::Limit::NoVideoAfterRelease
-                        ?L"重新打开采集设备后仍没有画面。请重新插拔采集卡或重启 Veyra 后重试。"
+                        ?L"重新打开采集设备后仍没有画面。请重新插拔采集卡或重启 GoyraFX 后重试。"
                         :L"自动重连已停止。请检查采集设备和输入信号，然后手动重试。";
                     if(!reason.empty())message+=L"\n"+reason;
                     status(message,true);

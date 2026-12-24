@@ -1,0 +1,48 @@
+name: Compilar GoyraFX (Windows)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: goyrafx-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          persist-credentials: false
+      - name: Recuperar dependencias ya compiladas
+        id: deps
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            C:\GoyraBuild\vcache
+            C:\GoyraBuild\dovi
+          key: goyrafx-deps-${{ hashFiles('scripts/ci/**', 'scripts/ffmpeg/*.patch') }}
+      - name: Compilar
+        shell: pwsh
+        run: ./scripts/goyrafx/build.ps1 -Root C:\GoyraBuild -InstallTools
+      - name: Guardar dependencias compiladas
+        if: always() && steps.deps.outputs.cache-hit != 'true' && hashFiles('LICENSE') != ''
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            C:\GoyraBuild\vcache
+            C:\GoyraBuild\dovi
+          key: goyrafx-deps-${{ hashFiles('scripts/ci/**', 'scripts/ffmpeg/*.patch') }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: GoyraFX-win64
+          path: |
+            C:\GoyraBuild\salida\*.zip
+            C:\GoyraBuild\salida\SHA256SUMS.txt

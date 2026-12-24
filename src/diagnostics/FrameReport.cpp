@@ -64,7 +64,7 @@ void writeSummary(const Analysis& a, const fs::path& path) {
     const Value& s = r["summary"];
     const Value& env = r["environment"];
     std::ostringstream o;
-    o << "# Veyra 性能诊断摘要\n\n";
+    o << "# GoyraFX 性能诊断摘要\n\n";
     o << "- 版本：" << text(env["veyraVersion"]) << "；记录 " << n(s["durationSeconds"], 0) << " 秒；来源 " << text(s["sourceKind"])
       << "（到达 " << n(s["sourceFps"], 2) << " fps）\n";
     o << "- " << text(s["headline"]) << "\n";
@@ -210,7 +210,7 @@ void writeSummary(const Analysis& a, const fs::path& path) {
     for (const auto& [reason, count] : src["skipped"].object().items) o << "- 跳过 " << reason << "：" << n(count, 0) << "\n";
     const Value& tel = r["telemetry"];
     o << "\n## 系统采样（每秒）\n\n";
-    o << "- 系统 CPU 平均/P90 " << n(tel["cpu_total"]["mean"], 0) << "% / " << n(tel["cpu_total"]["p90"], 0) << "%，Veyra CPU 平均 "
+    o << "- 系统 CPU 平均/P90 " << n(tel["cpu_total"]["mean"], 0) << "% / " << n(tel["cpu_total"]["p90"], 0) << "%，GoyraFX CPU 平均 "
       << n(tel["cpu_veyra"]["mean"], 1) << "%\n";
     o << "- GPU 最忙引擎平均 " << n(tel["gpu_busy_max"]["mean"], 0) << "%，Veyra " << n(tel["gpu_veyra_max"]["mean"], 0) << "%，其他进程 P90 "
       << n(tel["gpu_others_max"]["p90"], 0) << "%\n";
@@ -370,7 +370,7 @@ void writeHtml(const Analysis& a, const fs::path& path) {
 
 void writeCompare(const Value& c, const fs::path& outDir) {
     std::ostringstream o;
-    o << "# Veyra 性能诊断对比\n\n";
+    o << "# GoyraFX 性能诊断对比\n\n";
     o << "- A：" << text(c["a"]["folder"]) << "（" << text(c["a"]["version"]) << "）  " << text(c["a"]["summary"]["headline"]) << "\n";
     o << "- B：" << text(c["b"]["folder"]) << "（" << text(c["b"]["version"]) << "）  " << text(c["b"]["summary"]["headline"]) << "\n\n";
     o << "## 指标（B 相对 A）\n\n| 指标 | A | B | 变化 | 结论 |\n|---|---|---|---|---|\n";
@@ -395,7 +395,7 @@ void writeCompare(const Value& c, const fs::path& outDir) {
     for (const auto& f : c["findingsB"].array()) o << "- " << f.string() << "\n";
     writeText(outDir / "COMPARE.md", o.str());
     // A plain page with the same tables.
-    std::string md = o.str(), html = "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><title>Veyra 诊断对比</title>"
+    std::string md = o.str(), html = "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><title>GoyraFX 诊断对比</title>"
         "<style>body{font:14px/1.5 system-ui,'Microsoft YaHei',sans-serif;max-width:1100px;margin:20px auto;padding:0 16px;background:#101218;color:#eef0f5}"
         "@media (prefers-color-scheme:light){body{background:#f5f6f8;color:#14161b}}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #2a2f3b;padding:5px 8px;text-align:left}</style>"
         "</head><body><pre style=\"white-space:pre-wrap;font:inherit\">";

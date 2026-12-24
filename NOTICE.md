@@ -1,3 +1,9 @@
+# GoyraFX
+
+GoyraFX 0.1.0 is a modified version of Veyra NRVideo 2.2.6 (https://github.com/Likely7/Veyra-NRVideo,
+commit c1f37dad1611def4bb9c6b5d4c31aa4727779ef7), modified in December 2026. It is distributed under
+GPL-3.0-only and is not endorsed by the Veyra authors. The original notice follows.
+
 # Notice and Additional Permissions
 
 Copyright (c) 2026 Likely7 and Veyra contributors

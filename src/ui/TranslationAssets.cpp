@@ -195,7 +195,7 @@ void ModelAssets::download() {
     }
     lock_ = tryModelLock(root_);
     if (!lock_) {
-        finish(tr("另一个 Veyra 窗口正在下载模型"));
+        finish(tr("另一个 GoyraFX 窗口正在下载模型"));
         return;
     }
     qint64 required = 0;

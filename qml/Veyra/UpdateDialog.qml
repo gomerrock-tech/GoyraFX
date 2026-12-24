@@ -16,12 +16,12 @@ DialogLayer {
     dialogWidth: 480
     minimumBodyWidth: 0
     glyph: "download"
-    title: update.restarting ? qsTr("正在重启 Veyra")
+    title: update.restarting ? qsTr("正在重启 GoyraFX")
          : update.ready ? qsTr("重启完成更新")
          : update.installing ? qsTr("正在安装更新")
          : update.downloading ? qsTr("正在下载更新")
          : qsTr("软件更新")
-    sub: update.targetVersion.length > 0 ? "Veyra " + update.targetVersion : ""
+    sub: update.targetVersion.length > 0 ? "GoyraFX " + update.targetVersion : ""
     actions: {
         if (update.installing || update.restarting) return []
         if (update.downloading) return [{label: qsTr("取消下载")}]
@@ -101,7 +101,7 @@ DialogLayer {
             text: dialog.update.errorText.length > 0 ? dialog.update.errorText
                 : dialog.update.restarting ? ""
                 : dialog.update.ready && dialog.exportRunning ? qsTr("导出完成后可重启")
-                : dialog.update.ready ? qsTr("新版已安装，重启 Veyra 后生效。")
+                : dialog.update.ready ? qsTr("新版已安装，重启 GoyraFX 后生效。")
                 : dialog.update.available ? dialog.update.releaseNotes : ""
             color: Theme.t2
             textFormat: Text.PlainText
