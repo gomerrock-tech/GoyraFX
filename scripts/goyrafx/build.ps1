@@ -22,8 +22,10 @@ function Run([scriptblock]$Block, [string]$What) {
 }
 function Have([string]$Name) { [bool](Get-Command $Name -ErrorAction SilentlyContinue) }
 function Update-SessionPath {
-    $env:PATH = @([Environment]::GetEnvironmentVariable('PATH', 'Machine'), [Environment]::GetEnvironmentVariable('PATH', 'User'),
+    # Sin duplicados: vcvars64.bat falla si el PATH es demasiado largo.
+    $all = @([Environment]::GetEnvironmentVariable('PATH', 'Machine'), [Environment]::GetEnvironmentVariable('PATH', 'User'),
         "$env:USERPROFILE\.cargo\bin", $env:PATH) -join ';'
+    $env:PATH = @($all -split ';' | Where-Object { $_ } | Select-Object -Unique) -join ';'
 }
 function Find-VS {
     $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -48,6 +50,11 @@ function Get-Missing {
         '--wait --passive --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended') }
     return ,$m
 }
+
+# Rutas largas en git, solo durante esta compilacion.
+$env:GIT_CONFIG_COUNT = '1'
+$env:GIT_CONFIG_KEY_0 = 'core.longpaths'
+$env:GIT_CONFIG_VALUE_0 = 'true'
 
 Step 'Comprobando herramientas'
 Update-SessionPath
