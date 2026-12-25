@@ -55,6 +55,23 @@ The LSFG shaders belong to Lossless Scaling (THS). They are not committed, bundl
 or copied: the backend reads them at run time from the `Lossless.dll` of the user's
 own installation, maps that file as data and never changes it.
 
+## CapturaFX features (GoyraFX, 2026-12-25)
+
+CapturaFX is the GoyraFX author's own program. From it come the CapturaFX Super
+Resolution networks (`assets/filters/capturafx.bin`), the CapturaFX Frame Generation
+network (`assets/models/cfxfg.onnx`) and the algorithms in `shaders/CaptureFix.hlsl`,
+`PictureTools.hlsl`, `CfxfgWarp.hlsl` and the HDR part of `FilterInput.hlsl`.
+
+`assets/filters/capturafx.bin` also holds three
+[Anime4K](https://github.com/bloc97/Anime4K) networks by bloc97, MIT
+(`licenses/anime4k/LICENSE.txt`), converted from GLSL to Direct3D bytecode without
+other changes.
+
+The package includes `cfxfg/onnxruntime.dll` (ONNX Runtime 1.24.4, MIT) and
+`cfxfg/DirectML.dll` (DirectML 1.15.4, Microsoft DirectML license, redistributable),
+unmodified, from the NuGet packages named below. Their licenses are in `licenses/ort`
+and `licenses/dml`.
+
 ## RIFE frame generation through ONNX Runtime DirectML (2026-11-22)
 
 `src/gfx/RifeDmlBackend.cpp` runs RIFE video frame interpolation (Practical-RIFE,
