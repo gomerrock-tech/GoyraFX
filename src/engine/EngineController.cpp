@@ -2658,6 +2658,8 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                 PresentationSettings requested;uint64_t revision;
                 {std::lock_guard lock(mutex_);requested=presentation_;revision=presentationRevision_;}
                 presenter->setFullscreenFrameStats(requested.fullscreen&&!isImage?fullscreenFrameStatsCorner_.load():-1);
+                {std::lock_guard lock(filterMutex_);presenter->setFilter(filterSelection_);}
+                filterState_=presenter->filterState();
                 // Poll completed display/VRR queries before comparing policy.
                 // It must not make synchronous driver calls on the GPU owner.
                 const double refreshHz=presenter->displayRefreshHz();

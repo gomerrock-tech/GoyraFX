@@ -33,6 +33,16 @@ GPL-3.0-only notices. Its embedded HTML template comes from the same source
 package, whose analyzer adapted the Magpie workflow at
 `91080c48752a1face38eb32e5444b12185ea84ae`.
 
+## ShaderGlass filters (GoyraFX, 2026-12-25)
+
+`src/gfx/FilterChain.cpp` ports the pass runner of
+[ShaderGlass](https://github.com/mausimus/ShaderGlass) by mausimus (GPL-3.0) to D3D12.
+The package holds `filters/shaderglass.bin`, made by `tools/goyrafx/pack-shaderglass.py`
+from ShaderGlass commit `aac1d3722794a80b61c30e760e6924805c67ac3d`: the compiled shaders,
+images and presets it imports from [slang-shaders](https://github.com/libretro/slang-shaders)
+of the libretro project. Each shader keeps the licence and credits of its author, written in
+its original file there; most are GPL, MIT or public domain. GoyraFX claims none of them.
+
 ## LSFG 3 frame generation (GoyraFX, 2026-12-25)
 
 `src/gfx/LsfgBackend.cpp` is a D3D12 implementation of the LSFG 3 pass sequence. The

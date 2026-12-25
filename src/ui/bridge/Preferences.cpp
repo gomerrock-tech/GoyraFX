@@ -406,6 +406,8 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
         {"recordMultipass", {0, 2}},
         {"virtualCameraFps", {0, 120}},
         {"fullscreenFrameStatsCorner", {0, 3}},
+        // ShaderGlass filter: input lines, 0 automatic, 1 all.
+        {"filterLines", {0, 2160}},
         // Instant replay (#103): seconds the buffer keeps.
         {"replaySeconds", {15, 600}},
         {"vfgFlowResolution", {540, 1080}},
@@ -451,6 +453,10 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
         const QString dir = value.toString();
         if (!dir.isEmpty() && !QFileInfo(dir).isDir()) { emit notice(tr("录制目录不存在：%1").arg(dir), true); return false; }
         stored = dir;
+    } else if (key == QLatin1String("filterId")) {
+        const QString id = value.toString();
+        if (id.size() > 256) return false;
+        stored = id;
     } else if (key == QLatin1String("audioDevice")) {
         stored = value.toString();
     } else if (key == QLatin1String("recordMicDevice")) {
@@ -672,6 +678,9 @@ void QmlPlayerBridge::applyPreference(const QString& key) {
         const auto corner=impl_->prefs.value(QStringLiteral("fullscreenFrameStatsCorner"),1).toInt();
         impl_->engine.setFullscreenFrameStats(impl_->prefBool("fullscreenFrameStats",false)?std::clamp(corner,0,3):-1);
     }
+    if(key==QLatin1String("filterId")||key==QLatin1String("filterLines"))
+        impl_->engine.setPictureFilter({impl_->prefString("filterId").toStdString(),
+            uint32_t(std::max(0,impl_->prefs.value(QStringLiteral("filterLines"),0).toInt()))});
     if(key==QLatin1String("captureShowAllFrameRates"))emit captureChanged();
     else if (key == QLatin1String("magewellLowLatency")) source::magewell::setLowLatencyPreference(impl_->prefBool("magewellLowLatency", false));
     else if (key == QLatin1String("blackmagicNativeCapture")) { if(impl_->captureListed)refreshCaptureDevices();emit captureChanged(); }

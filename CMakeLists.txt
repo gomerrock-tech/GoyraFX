@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(veyra VERSION 0.3.0 LANGUAGES C CXX)
+project(veyra VERSION 0.4.0 LANGUAGES C CXX)
 
 # The Windows runtime needs the resource compiler; Linux does not have one.
 if(WIN32)
@@ -262,6 +262,7 @@ add_library(veyra_gfx STATIC
   src/gfx/AmfFrcBackend.cpp
   src/gfx/RifeDmlBackend.cpp
   src/gfx/LsfgBackend.cpp
+  src/gfx/FilterChain.cpp
   src/gfx/AmfVideoSrBackend.cpp
   src/gfx/FsrSrBackend.cpp
   src/gfx/XessSrBackend.cpp
@@ -269,7 +270,7 @@ add_library(veyra_gfx STATIC
 )
 veyra_apply_warnings(veyra_gfx)
 target_compile_features(veyra_gfx PUBLIC cxx_std_20)
-target_link_libraries(veyra_gfx PUBLIC veyra_base d3d12 dxgi dxguid)
+target_link_libraries(veyra_gfx PUBLIC veyra_base d3d12 dxgi dxguid ole32 windowscodecs)
 
 # Isolated driver-profile policy/ABI tests: no NGX, media source or graphics device.
 add_executable(veyra_vrr_profile_tests tests/unit/NvidiaVrrProfileTests.cpp src/gfx/NvidiaVrrProfile.cpp)
@@ -540,6 +541,8 @@ veyra_add_compute_shader(veyra_shader_fg_anti_flicker_conserve FgAntiFlickerCons
 veyra_add_compute_shader(veyra_shader_nv12_upload Nv12Upload)
 # PresentBlit: fullscreen-triangle pixel blit onto flip-model back buffers.
 veyra_add_graphics_shader_pair(veyra_shader_present_blit PresentBlit)
+# Input scaling of the ShaderGlass filters (FilterChain).
+veyra_add_graphics_shader_pair(veyra_shader_filter_input FilterInput)
 veyra_add_graphics_shader_pair(veyra_shader_fullscreen_frame_stats FullscreenFrameStats)
 veyra_add_graphics_shader_pair(veyra_shader_overlay_composite OverlayComposite)
 veyra_add_compute_shader(veyra_shader_present_motion PresentMotion)
@@ -1688,6 +1691,7 @@ if(VEYRA_BUILD_QML_UI AND Qt6_FOUND)
     src/ui/bridge/Preferences.cpp
     src/ui/bridge/AnrDownload.cpp
     src/ui/bridge/RifeDownload.cpp
+    src/ui/bridge/PictureFilters.cpp
     src/ui/CaptureProbe.cpp
     src/ui/bridge/Capture.cpp
     src/ui/bridge/VirtualCaptureAudioSetup.cpp
@@ -2329,7 +2333,7 @@ target_link_options(veyra_hdr_tuning_tests PRIVATE /STACK:33554432)
   target_compile_definitions(veyra_popup_selector_tests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
   target_link_libraries(veyra_popup_selector_tests PRIVATE veyra_base comctl32)
   add_dependencies(veyra_engine veyra_shader_adaptive_blit veyra_shader_adaptive_motion
-    veyra_shader_hdr_video_sr veyra_shader_present_motion veyra_shader_present_blit veyra_shader_hdr_coverage veyra_shader_fullscreen_frame_stats veyra_shader_overlay_composite)
+    veyra_shader_hdr_video_sr veyra_shader_present_motion veyra_shader_present_blit veyra_shader_filter_input veyra_shader_hdr_coverage veyra_shader_fullscreen_frame_stats veyra_shader_overlay_composite)
   add_dependencies(veyra_engine veyra_shader_console_aim_luma)
   add_executable(veyra_hdr_color_tests tests/integration/HdrColorTests.cpp)
   add_executable(veyra_hdr_output_tuning_gpu_tests tests/integration/HdrOutputTuningGpuTests.cpp)

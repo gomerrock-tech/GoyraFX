@@ -206,7 +206,7 @@ bool VideoPresenter::open(gfx::D3D12DeviceContext& ctx,HWND window,pipeline::Enh
         if(SUCCEEDED(hr))hr=ctx.device()->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&presentationFence_));
         if(FAILED(hr)){veyra::log::error("present",std::format("application frame-generation presentation queue/fence hr=0x{:X}",unsigned(hr)));close();return false;}
         presentationEvent_=CreateEventW(nullptr,FALSE,FALSE,nullptr);
-        if(!presentationEvent_||!presentationRing_.initialize(ctx.device(),presentationQueue_.Get(),presentationFence_.Get(),presentationEvent_,3,st)){close();return false;}
+        if(!presentationEvent_||!presentationRing_.initialize(ctx.device(),presentationQueue_.Get(),presentationFence_.Get(),presentationEvent_,kPresentationSlots,st)){close();return false;}
         veyra::log::info("present","native presentation uses persistent independent queue/fence, 3 command slots; shared textures use producer/consumer GPU fences");
     }
     auto* queue=presentationQueue_?presentationQueue_.Get():ctx.directQueue();
@@ -545,6 +545,24 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
     float widthRatio=view.adaptiveWidthRatio(float(rc.right),float(rc.bottom),float(graph.workWidth()),float(graph.workHeight()));
     if(widthRatio!=1.0f&&!ensureAdaptivePasses(ctx,graph)){view.mode=0;widthRatio=1.0f;}
     auto* blitState=widthRatio!=1.0f?adaptiveBlit_.Get():pass_.pso.Get();
+    // ShaderGlass filter: drawn over the blit, in the picture's own rectangle.
+    const bool filterUsable=presentationQueue_&&!sink_.xess()&&!graph.hdrOutput()&&!comparison&&view.quarterTurns()==0&&widthRatio==1.0f;
+    filterBlocked_=!filterSelection_.id.empty()&&!filterUsable;
+    if(!graph.hdrOutput())filter_.select(ctx.device(),filterSelection_,graph.outputFormat());
+    struct FilterArea{uint32_t width=0,height=0;float x=0,y=0;};
+    const auto filterArea=[&]{
+        const auto [w,h]=view.renderedSize(float(rc.right),float(rc.bottom),float(graph.workWidth()),float(graph.workHeight()));
+        const float sx=float(sink_.bufferWidth())/float(rc.right),sy=float(sink_.bufferHeight())/float(rc.bottom);
+        return FilterArea{uint32_t(std::lround(std::max(1.0f,w*sx))),uint32_t(std::lround(std::max(1.0f,h*sy))),
+            std::round((rc.right*.5f-view.centerX*w)*sx),std::round((rc.bottom*.5f-view.centerY*h)*sy)};
+    };
+    if(filterUsable&&!windowChanging){
+        const auto area=filterArea();
+        if(filter_.needsCommit(graph.workWidth(),graph.workHeight(),area.width,area.height)){
+            if(prepareOnly)return false;
+            retainedFrame_.reset();
+        }
+    }
     auto hdrBaseline=graph.hdrCurve();
     const auto& metadataBaseline=graph.hdrMetadata();
     const bool needsDisplayPeak=hdrBaseline.enabled||(metadataBaseline.enabled&&
@@ -774,6 +792,15 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
         overlays_->gameSubHud.extent.store(packed,std::memory_order_relaxed);
     }
     applyHdrMetadata(graph,hdrMetadata,effective,identity);
+    bool filterActive=false;
+    const auto filterRect=filterArea();
+    if(filterUsable){
+        if(!windowChanging&&filter_.needsCommit(graph.workWidth(),graph.workHeight(),filterRect.width,filterRect.height)){
+            if(!ring.drainQueue())return false;
+            filter_.commit(graph.workWidth(),graph.workHeight(),filterRect.width,filterRect.height,kPresentationSlots);
+        }
+        filterActive=filter_.ready()&&!filter_.needsCommit(graph.workWidth(),graph.workHeight(),filterRect.width,filterRect.height);
+    }
     diagnostics::PresentCallTrace::mark("Inline.window and HDR setup");
     const auto resizeEnd=std::chrono::steady_clock::now();
     if(auto* xess=sink_.xess()){
@@ -818,7 +845,7 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
     const float ditherFlag=(graph.hdrOutput()&&p7Frame)?512.0f:0.0f;   // 256 is the alpha round trip in 2.1.6
     const auto srcDesc=source->GetDesc();
     const auto bbDesc=bb->GetDesc();
-    const bool fastCopy1to1=!copyBeforePresent_&&!sink_.xess()&&!comparison&&
+    const bool fastCopy1to1=!filterActive&&!copyBeforePresent_&&!sink_.xess()&&!comparison&&
         widthRatio==1.0f&&view.quarterTurns()==0&&view.zoom==1.0f&&view.centerX==0.5f&&view.centerY==0.5f&&
         uint32_t(rc.right)==graph.workWidth()&&uint32_t(rc.bottom)==graph.workHeight()&&
         sink_.bufferWidth()==graph.workWidth()&&sink_.bufferHeight()==graph.workHeight()&&
@@ -1045,6 +1072,14 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
             std::swap(b.Transition.StateBefore,b.Transition.StateAfter);list->ResourceBarrier(1,&b);
             if(veyra::log::verboseFrameLogs())veyra::log::info("comparison",std::format("real-frame source={} epoch={} revision={} reference={} mode={} split={} (same leased frame)",identity.sourceFrameId,identity.epoch,identity.settingsRevision,baseReference?"base":"input",comparison,split));
         }
+    }
+    if(filterActive){
+        filter_.render(list,commandSlot,source,graph.outputFormat(),renderTarget,rtv,bufferWidth,bufferHeight,
+                       filterRect.x,filterRect.y,filterRect.width,filterRect.height);
+        list->OMSetRenderTargets(1,&rtv,FALSE,nullptr);
+        list->RSSetViewports(1,&viewport);list->RSSetScissorRects(1,&rect);
+        list->SetDescriptorHeaps(1,heaps);list->SetGraphicsRootSignature(pass_.rootSig.Get());list->SetPipelineState(blitState);
+        list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     }
     const bool frameStatsReady=frameStatsCorner_>=0&&frameStats_.prepare(ctx.device(),graph.outputFormat());
     if((frameStatsReady||hasGpuOverlays)&&sink_.xess()&&!exclusionUiEnabled_&&!xessFrameStatsFailed_){

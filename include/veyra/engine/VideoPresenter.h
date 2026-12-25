@@ -10,6 +10,7 @@
 #include "veyra/pipeline/ContentPeakDetect.h" // content-peak detection (hdr-compute-peak)
 #include "veyra/pipeline/DoviEnhancedCurve.h"
 #include "veyra/gfx/CommandSlotRing.h"
+#include "veyra/gfx/FilterChain.h"
 #include "veyra/gfx/ReflexSession.h"
 #include "veyra/gfx/NvidiaVrr.h"
 #include "veyra/engine/PresentationSettings.h"
@@ -173,6 +174,11 @@ public:
     // Present -> scanout P95 of the last ~1 s display sample (VSync and Automatic DXGI
     // presents, at least 10 samples), -1 unknown. For the GPU overload guard (D1).
     double displayScanoutP95Ms()const{return displayScanoutP95Ms_;}
+    void setFilter(const gfx::FilterSelection& selection){
+        if(filterSelection_==selection)return;
+        filterSelection_=selection;prepared_.valid=false;retainedFrame_.reset();
+    }
+    gfx::FilterState filterState()const{return filterBlocked_?gfx::FilterState::Unsupported:filter_.state();}
     void setFullscreenFrameStats(int corner){
         if(frameStatsCorner_!=corner){frameStatsCorner_=corner;prepared_.valid=false;}
     }
@@ -368,6 +374,10 @@ private:
     ID3D12CommandQueue* orderedPreblitQueue_=nullptr;
     uint64_t preblitPrepared_=0,preblitFlips_=0,preblitDiscards_=0;
     bool windowInMotion()const;
+    static constexpr unsigned kPresentationSlots=3;
+    gfx::FilterSelection filterSelection_;
+    gfx::FilterChain filter_;
+    bool filterBlocked_=false;
     std::chrono::steady_clock::time_point regionCheckedAt_{};
     bool windowOccluded_=false;
     bool presentImpl(gfx::D3D12DeviceContext&,gfx::CommandSlotRing&,pipeline::EnhanceGraph&,unsigned slot,bool generated,bool referencesValid,int comparison,bool baseReference,float split,pipeline::FrameIdentity identity,PreviewView view,int64_t sourcePts100ns,bool retainUnchanged,bool prepareOnly,std::optional<int64_t> displaySlotOffset100ns=std::nullopt);

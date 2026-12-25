@@ -12,7 +12,7 @@ $Repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $VcpkgCommit = '30ef65cad98f08e7197c9a1656fbd871bcb72f2d'
 $QtVersion = '6.8.3'
 $CargoC = '0.10.26'
-$Version = '0.3.0'
+$Version = '0.4.0'
 
 function Step([string]$Text) { Write-Host ''; Write-Host "=== $Text" -ForegroundColor Cyan }
 function Run([scriptblock]$Block, [string]$What) {
@@ -233,6 +233,19 @@ Copy-Item "$src\componentes\instalar-componentes.cmd" $stage
 New-Item -ItemType Directory -Force "$stage\componentes" | Out-Null
 Copy-Item "$src\componentes\instalar.ps1" "$stage\componentes"
 Copy-Item "$src\licenses\*" "$stage\licenses" -Recurse
+# Filtros de ShaderGlass (GPL-3.0): se leen de su codigo, en una revision fija.
+$sgCommit = 'aac1d3722794a80b61c30e760e6924805c67ac3d'
+$sgSha = '9086923A00540AB4C0FDD50A371D36D86371961A80F66E9F0D98C559961B90C7'
+$sgBin = "$Root\shaderglass-$($sgCommit.Substring(0, 8)).bin"
+if (-not (Test-Path $sgBin) -or (Get-FileHash $sgBin).Hash -ne $sgSha) {
+    $sgZip = "$Root\shaderglass.zip"
+    Run { curl.exe -sSL --fail --retry 3 -o $sgZip "https://codeload.github.com/mausimus/ShaderGlass/zip/$sgCommit" } 'Descargar ShaderGlass'
+    Run { & $python "$src\tools\goyrafx\pack-shaderglass.py" $sgZip $sgBin } 'Empaquetar los filtros'
+    Remove-Item $sgZip
+    if ((Get-FileHash $sgBin).Hash -ne $sgSha) { throw 'La huella de los filtros de ShaderGlass no coincide' }
+}
+New-Item -ItemType Directory -Force "$stage\filters" | Out-Null
+Copy-Item $sgBin "$stage\filters\shaderglass.bin"
 Copy-Item "$inst\share\ffmpeg\copyright" "$stage\licenses\FFMPEG-COPYRIGHT.txt"
 Copy-Item "$inst\share\dav1d\copyright" "$stage\licenses\DAV1D-COPYRIGHT.txt"
 Copy-Item "$inst\share\openssl\copyright" "$stage\licenses\OPENSSL-COPYRIGHT.txt"

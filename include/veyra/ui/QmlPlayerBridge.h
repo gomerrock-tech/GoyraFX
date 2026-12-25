@@ -784,6 +784,10 @@ public:
     QObject* playlist() const;
     bool m3uBusy() const;
     Q_INVOKABLE void showPlaylist();
+    // ShaderGlass filters: top categories, "category/name" ids, and the state of the chosen one.
+    Q_INVOKABLE QStringList pictureFilterCategories() const;
+    Q_INVOKABLE QStringList pictureFilters(const QString& category, const QString& search) const;
+    Q_INVOKABLE QString pictureFilterState() const;
     Q_INVOKABLE bool playAdjacentTrack(int delta);
     Q_INVOKABLE void addPlaylistFilesDialog();
     Q_INVOKABLE void addPlaylistFolderDialog();

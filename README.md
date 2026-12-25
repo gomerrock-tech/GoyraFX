@@ -1,10 +1,15 @@
-# GoyraFX 0.3.0
+# GoyraFX 0.4.0
 
 Mejora de vídeo en tiempo real con la GPU para Windows 11: escalado, HDR, color y
 generación de fotogramas sobre capturadoras, pantalla y archivos locales.
 
 GoyraFX es una **versión modificada de Veyra NRVideo 2.2.6**, de Likely7 y sus
 colaboradores (GPL-3.0). No es un producto oficial de Veyra. Origen y licencia en [NOTICE.md](NOTICE.md).
+
+## Cambios de la 0.4.0
+
+- **Filtros de ShaderGlass**: los 2146 filtros de RetroArch que trae (CRT, líneas de barrido, xBR, xBRZ,
+  VHS, NTSC, Game Boy, nitidez...), en la pestaña de pantalla. Se aplican a la ventana, en SDR.
 
 ## Cambios de la 0.3.0
 

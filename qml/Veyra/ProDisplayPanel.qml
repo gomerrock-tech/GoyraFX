@@ -10,6 +10,7 @@ ColumnLayout {
     readonly property bool hdrMeterObserved: visible && hdrCurveAccordion.open && hdrReadAccordion.open && veyra.hdrCurve
     Layout.fillWidth: true
     spacing: 6
+    ProFilterPanel { }
     VGroup {
         ProPresentationRows { }
         VRow {
