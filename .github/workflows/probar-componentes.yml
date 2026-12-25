@@ -1,0 +1,45 @@
+name: Probar instalador de componentes
+
+# Ejecuta el instalador en un Windows limpio y comprueba el resultado.
+# No publica ningun archivo de los fabricantes.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['componentes/**', '.github/workflows/probar-componentes.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  probar:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          persist-credentials: false
+      - name: Instalar con Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $app = "$env:RUNNER_TEMP\Goyra FX"
+          New-Item -ItemType Directory -Force "$app\componentes" | Out-Null
+          Copy-Item componentes\instalar.ps1 "$app\componentes"
+          Set-Content "$app\GoyraFX.exe" 'prueba'
+          & "$app\componentes\instalar.ps1" -Aceptar
+          Get-ChildItem "$app\runtime_local" -Recurse -File | ForEach-Object {
+            '{0,12}  {1}  {2}  {3}' -f $_.Length, (Get-FileHash $_.FullName).Hash.Substring(0,16), $_.VersionInfo.FileVersion, $_.FullName.Substring($app.Length + 1)
+          }
+      - name: Repetir (no debe descargar de nuevo) y cargar las bibliotecas de VFG
+        shell: powershell
+        run: |
+          $app = "$env:RUNNER_TEMP\Goyra FX"
+          $t = Get-Date
+          & "$app\componentes\instalar.ps1" -Aceptar
+          "Segunda pasada: $([int]((Get-Date) - $t).TotalSeconds) s"
+          Add-Type -Namespace W -Name K -MemberDefinition '[DllImport("kernel32", CharSet=CharSet.Unicode, SetLastError=true)] public static extern IntPtr LoadLibraryEx(string f, IntPtr h, uint flags);'
+          foreach ($n in 'cudart64_12.dll','NVCVImage.dll','nvngxruntime.dll','NVVideoEffects.dll','nvVFXVideoFrameGeneration.dll','nvVFXVideoSuperRes.dll') {
+            $h = [W.K]::LoadLibraryEx("$app\runtime_local\nvidia\vfg\$n", [IntPtr]::Zero, 0xB00)
+            "$n cargada=$($h -ne [IntPtr]::Zero) error=$([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
+          }
+          exit 0

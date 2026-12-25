@@ -1,10 +1,17 @@
-# GoyraFX 0.1.1
+# GoyraFX 0.2.0
 
 Mejora de vídeo en tiempo real con la GPU para Windows 11: escalado, HDR, color y
 generación de fotogramas sobre capturadoras, pantalla y archivos locales.
 
 GoyraFX es una **versión modificada de Veyra NRVideo 2.2.6**, de Likely7 y sus
 colaboradores (GPL-3.0). No es un producto oficial de Veyra. Origen y licencia en [NOTICE.md](NOTICE.md).
+
+## Cambios de la 0.2.0
+
+- `instalar-componentes.cmd` descarga en tu PC, desde sus fabricantes, las bibliotecas de DLSS,
+  RTX Video, VFG, XeSS, FSR y neural rendering, y comprueba su huella y su firma.
+- Compilado con DirectML: RIFE y la version optimizada de VFG.
+- El neural rendering usa solo la biblioteca firmada por NVIDIA (RTX 50).
 
 ## Cambios de la 0.1.1
 
@@ -31,8 +38,8 @@ El paquete aparece al final, en *Artifacts*.
 
 ## Qué no incluye esta compilación
 
-- Las bibliotecas propietarias de NVIDIA, AMD e Intel (DLSS, XeSS, modelos NR). El código que
-  las usa sí está compilado.
+- Las bibliotecas de NVIDIA, AMD e Intel. No se publican aqui: instalalas con
+  `instalar-componentes.cmd`, que viene en el paquete.
 - Streaming de PS5, Xbox y PC (Moonlight), que Veyra compila aparte con dependencias adicionales.
 
 ## Licencia

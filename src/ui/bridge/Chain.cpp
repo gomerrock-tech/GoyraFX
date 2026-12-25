@@ -1483,7 +1483,6 @@ bool QmlPlayerBridge::applyScenarioPreset(const QString& id) {
         return std::nullopt;
     };
     const auto bestNr = [&]() -> std::optional<engine::NrRuntime> {
-        if (capOk("nr2")) return engine::NrRuntime::Ampere;
         if (capOk("nr3")) return engine::NrRuntime::NvidiaOriginal;
         if (capOk("nr4")) return engine::NrRuntime::LmxxfAmd;
         return std::nullopt;

@@ -195,14 +195,17 @@ constexpr bool validNrRuntime(NrRuntime runtime) {
 // Lecram and the older RTX40 community DLL are no longer packaged. Explicit
 // NVIDIA-original and AMD choices survive migration; no DLL hash loading lock.
 constexpr NrRuntime currentNrRuntime(NrRuntime runtime) {
-    return runtime == NrRuntime::Original || runtime == NrRuntime::Community ? NrRuntime::Ampere : runtime;
+    // GoyraFX: solo se usa la biblioteca firmada por NVIDIA. Los ajustes guardados
+    // con las variantes modificadas por la comunidad pasan a la original.
+    return runtime == NrRuntime::Original || runtime == NrRuntime::Community ||
+           runtime == NrRuntime::Ampere ? NrRuntime::NvidiaOriginal : runtime;
 }
 constexpr std::string_view nrRuntimeName(NrRuntime runtime) {
     switch(runtime) {
     case NrRuntime::Original:return "community-Lecram-RTX50";
     case NrRuntime::Community:return "community-SF-RTX20-RTX50-legacy40";
     case NrRuntime::Ampere:return "community-SF-RTX20-RTX50";
-    case NrRuntime::NvidiaOriginal:return "NVIDIA-original-RTX50-310.8.0";
+    case NrRuntime::NvidiaOriginal:return "NVIDIA-original-RTX50";
     case NrRuntime::LmxxfAmd:return "AMD-NR-auto"; // persisted legacy ID4, RX7000/9000 providers route by actual adapter
     }
     return "unknown";

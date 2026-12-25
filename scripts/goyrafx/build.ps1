@@ -12,7 +12,7 @@ $Repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $VcpkgCommit = '30ef65cad98f08e7197c9a1656fbd871bcb72f2d'
 $QtVersion = '6.8.3'
 $CargoC = '0.10.26'
-$Version = '0.1.1'
+$Version = '0.2.0'
 
 function Step([string]$Text) { Write-Host ''; Write-Host "=== $Text" -ForegroundColor Cyan }
 function Run([scriptblock]$Block, [string]$What) {
@@ -151,6 +151,34 @@ if (-not (Test-Path "$Root\cuda\nvidia\cuda_runtime\include\cuda.h")) {
     Run { & $python -m pip install -q --no-deps --only-binary=:all: --target "$Root\cuda" nvidia-cuda-runtime-cu12==12.8.90 } 'Descargar cabeceras de CUDA'
 }
 
+Step 'Descargando cabeceras de DirectML y ONNX Runtime'
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$ortDml = "$Root\ort-dml"
+$nupkgs = @(
+    @{ Dir = 'ort'; Prefix = 'build/native/include/'; Sha = '57e9f11b73437bef7a309496135d4c1f96b1a8e9ddba60013fa27bfc1d788681'
+       Url = 'https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime.directml/1.24.4/microsoft.ml.onnxruntime.directml.1.24.4.nupkg' },
+    @{ Dir = 'dml'; Prefix = 'include/'; Sha = '4e7cb7ddce8cf837a7a75dc029209b520ca0101470fcdf275c1f49736a3615b9'
+       Url = 'https://api.nuget.org/v3-flatcontainer/microsoft.ai.directml/1.15.4/microsoft.ai.directml.1.15.4.nupkg' }
+)
+foreach ($n in $nupkgs) {
+    if (Test-Path "$ortDml\$($n.Dir)\ok.txt") { continue }
+    New-Item -ItemType Directory -Force "$ortDml\$($n.Dir)" | Out-Null
+    $pkg = "$ortDml\$($n.Dir).nupkg"
+    Run { curl.exe -sSL --fail --retry 3 -o $pkg $n.Url } "Descargar $($n.Url)"
+    if ((Get-FileHash $pkg).Hash -ne $n.Sha) { throw "La huella de $($n.Url) no coincide" }
+    $z = [IO.Compression.ZipFile]::OpenRead($pkg)
+    try {
+        foreach ($e in $z.Entries) {
+            if (-not $e.Name -or -not $e.FullName.StartsWith($n.Prefix) -or $e.FullName.Contains('..')) { continue }
+            $dst = "$ortDml\$($n.Dir)\$($e.FullName -replace '/', '\')"
+            New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $dst, $true)
+        }
+    } finally { $z.Dispose() }
+    Remove-Item $pkg
+    Set-Content "$ortDml\$($n.Dir)\ok.txt" 'ok'
+}
+
 Step 'Configurando GoyraFX'
 $b = "$Root\build"
 $f = { param($p) $p -replace '\\', '/' }
@@ -162,6 +190,7 @@ $config = @('--preset', 'x64-release', '-B', $b,
     "-DVEYRA_LIBDOVI_ROOT=$(& $f "$Root\dovi")",
     "-DVEYRA_CUDA_DRIVER_INCLUDE_DIR=$(& $f "$Root\cuda\nvidia\cuda_runtime\include")",
     "-DOPENSSL_ROOT_DIR=$(& $f $inst)",
+    "-DVEYRA_ORT_DML_ROOT=$(& $f $ortDml)",
     "-DCMAKE_PREFIX_PATH=$(& $f $qt)")
 Push-Location $src
 try { Run { cmake @config } 'Configurar' } finally { Pop-Location }
@@ -200,6 +229,9 @@ try {
 foreach ($x in 'qml\QtCore\qmldir', 'qml\QtQuick\Dialogs\qmldir') { if (-not (Test-Path "$stage\$x")) { throw "Falta $x en el paquete" } }
 Copy-Item "$env:VCToolsRedistDir\x64\Microsoft.VC143.CRT\*.dll" $stage
 foreach ($x in 'LICENSE', 'NOTICE.md', 'THIRD_PARTY_NOTICES.md', 'README.md') { Copy-Item "$src\$x" $stage }
+Copy-Item "$src\componentes\instalar-componentes.cmd" $stage
+New-Item -ItemType Directory -Force "$stage\componentes" | Out-Null
+Copy-Item "$src\componentes\instalar.ps1" "$stage\componentes"
 Copy-Item "$src\licenses\*" "$stage\licenses" -Recurse
 Copy-Item "$inst\share\ffmpeg\copyright" "$stage\licenses\FFMPEG-COPYRIGHT.txt"
 Copy-Item "$inst\share\dav1d\copyright" "$stage\licenses\DAV1D-COPYRIGHT.txt"
