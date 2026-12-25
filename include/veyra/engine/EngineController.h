@@ -1,5 +1,6 @@
 #pragma once
 #include "veyra/gfx/FilterChain.h"
+#include "veyra/gfx/PictureTools.h"
 #include "veyra/pipeline/FramePacket.h"
 #include "veyra/engine/PresentTearingDetector.h"
 #include <windows.h>
@@ -390,6 +391,12 @@ public:
     // ShaderGlass filter of the preview window (gfx::FilterChain); empty id: none.
     void setPictureFilter(gfx::FilterSelection selection){{std::lock_guard lock(filterMutex_);filterSelection_=std::move(selection);}idleWake_.notify();}
     gfx::FilterState pictureFilterState()const{return filterState_;}
+    // CapturaFX's upscaling networks, magnifier and crosshair, all in the preview window.
+    struct PictureExtras{std::string network;gfx::PictureToolsSettings tools;bool filterInRecordings=true;};
+    void setPictureExtras(PictureExtras extras){{std::lock_guard lock(filterMutex_);pictureExtras_=std::move(extras);}idleWake_.notify();}
+    gfx::FilterState pictureNetworkState()const{return networkState_;}
+    // CapturaFX's capture card correction (pipeline::CaptureFixPass), from the next frame on.
+    static void setCaptureFix(unsigned chroma,unsigned deband,bool deblock);
     void observeHdrCoverage(bool on){hdrCoverageObserved_=on;}
     void previewView(PreviewView view){if(!std::isfinite(view.zoom)||!std::isfinite(view.centerX)||!std::isfinite(view.centerY)||!std::isfinite(view.displayAspect)||view.displayAspect<0||view.mode<0||view.mode>PreviewView::kAdaptiveWideMode)return;std::lock_guard lock(mutex_);view.zoom=std::clamp(view.zoom,.05f,64.0f);view.adaptivePreservation=std::clamp(view.adaptivePreservation,0,100);view.adaptiveZoom=std::clamp(view.adaptiveZoom,0,15);if(view.displayAspect==0)view.displayAspect=previewView_.displayAspect;view.rotationDegrees=previewView_.rotationDegrees;view.userQuarterTurns=previewView_.userQuarterTurns;if(previewView_==view)return;previewView_=view;idleWake_.notify();}
     bool rotatePreviewClockwise(uint64_t session){std::lock_guard lock(mutex_);if(session!=snapshot_.sessionId||(!snapshot_.running&&!snapshot_.image))return false;previewView_.rotateClockwise();idleWake_.notify();return true;}
@@ -534,7 +541,8 @@ private:
     std::atomic<int> fullscreenFrameStatsCorner_{-1};
     std::mutex filterMutex_;
     gfx::FilterSelection filterSelection_;
-    std::atomic<gfx::FilterState> filterState_{gfx::FilterState::Off};
+    std::atomic<gfx::FilterState> filterState_{gfx::FilterState::Off},networkState_{gfx::FilterState::Off};
+    PictureExtras pictureExtras_;
 #ifdef VEYRA_ENABLE_REMOTEPLAY
     std::atomic<bool> remotePlayTouchpadPressOnly_{false};
 #endif

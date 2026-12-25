@@ -117,6 +117,7 @@ public:
 
     // PresentCapture: engine thread, inside VideoPresenter::present().
     bool blocksPrepareAhead() const override;
+    bool wantsFiltered() const override {return blocksPrepareAhead();}
     bool record(ID3D12GraphicsCommandList* list,const Frame& frame) override;
     void submitted(ID3D12Fence* fence,uint64_t value) override;
     void discarded() override;

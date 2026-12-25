@@ -24,6 +24,7 @@ public:
                  float hdrSourcePeakNits = 1000.0f);
     bool active() const;
     bool needsFrame() const override;
+    bool wantsFiltered() const override {return needsFrame();}
     bool record(ID3D12GraphicsCommandList* list, const Frame& frame) override;
     void submitted(ID3D12Fence* fence, uint64_t value) override;
     void discarded() override;

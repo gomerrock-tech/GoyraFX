@@ -44,6 +44,7 @@
 #include <d3d12.h>
 
 #include "veyra/pipeline/GpuPassUtils.h"
+#include "veyra/pipeline/CaptureFixPass.h"
 #include "veyra/core/SceneCadenceAnalyzer.h"
 #include "veyra/pipeline/FrameBatch.h"
 #include "veyra/engine/EnhancementSettings.h"
@@ -1324,6 +1325,7 @@ private:
     ID3D12Resource* chainSlotViews(const std::vector<SlotPass>& passes,ID3D12Resource* input,const char* where);
     bool dispatchSlotPasses(ID3D12GraphicsCommandList* list,const std::vector<SlotPass>& passes,unsigned slot,
                             const char* where,bool log,bool reset);
+    CaptureFixPass captureFix_;
     ComputePass videoDenoisePass_;
     ComPtr<ID3D12Resource> videoDenoiseOutput_;
     ID3D12Resource* videoDenoiseInput_=nullptr;

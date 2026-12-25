@@ -788,6 +788,13 @@ public:
     Q_INVOKABLE QStringList pictureFilterCategories() const;
     Q_INVOKABLE QStringList pictureFilters(const QString& category, const QString& search) const;
     Q_INVOKABLE QString pictureFilterState() const;
+    Q_INVOKABLE QString pictureNetworkState() const;
+    // What a filter lets change: {name, label, min, max, step, value, initial}.
+    Q_INVOKABLE QVariantList pictureFilterParameters(const QString& id) const;
+    Q_INVOKABLE void setPictureFilterParameter(const QString& id, const QString& name, double value);
+    Q_INVOKABLE void resetPictureFilterParameters(const QString& id);
+    void applyPictureFilter();
+    void applyPictureExtras();
     Q_INVOKABLE bool playAdjacentTrack(int delta);
     Q_INVOKABLE void addPlaylistFilesDialog();
     Q_INVOKABLE void addPlaylistFolderDialog();

@@ -208,6 +208,8 @@ QmlPlayerBridge::QmlPlayerBridge(engine::EngineController& engine, std::filesyst
     impl_->engine.setVirtualCameraIncludeOverlays(impl_->prefBool("virtualCameraSubtitles",true));
     applyPreference(QStringLiteral("fullscreenFrameStats"));
     applyPreference(QStringLiteral("filterId"));
+    applyPreference(QStringLiteral("netScaler"));
+    applyPreference(QStringLiteral("capChroma"));
 #ifdef VEYRA_ENABLE_REMOTEPLAY
     impl_->engine.setRemotePlayTouchpadPressOnly(impl_->prefBool("ps5TouchpadPressOnly",false));
 #endif

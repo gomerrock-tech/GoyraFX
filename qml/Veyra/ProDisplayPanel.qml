@@ -11,6 +11,7 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: 6
     ProFilterPanel { }
+    ProPictureToolsPanel { }
     VGroup {
         ProPresentationRows { }
         VRow {

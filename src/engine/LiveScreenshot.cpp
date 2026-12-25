@@ -61,7 +61,9 @@ bool LiveScreenshot::needsFrame() const {
     return !path_.empty() && !readback_.buffer;
 }
 
-bool LiveScreenshot::record(ID3D12GraphicsCommandList* list, const Frame& frame) {
+bool LiveScreenshot::record(ID3D12GraphicsCommandList* list, const Frame& input) {
+    Frame frame = input;
+    if (frame.filtered) frame.texture = frame.filtered;
     if (!needsFrame() || frame.generated) return false;
     Microsoft::WRL::ComPtr<ID3D12Device> device;
     if (!frame.texture || FAILED(frame.texture->GetDevice(IID_PPV_ARGS(&device))) ||

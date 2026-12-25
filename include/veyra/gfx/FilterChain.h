@@ -25,6 +25,9 @@ public:
         int buffer = 0;          // 0: b0, -1: b1 (push constants)
         uint32_t offset = 0, size = 0;
         float value = 0;
+        // Adjustable when min < max.
+        float min = 0, max = 0, step = 0;
+        std::string description;
     };
     struct Sampler { std::string name; uint32_t binding = 0; };
     using Options = std::vector<std::pair<std::string, std::string>>;
@@ -50,6 +53,8 @@ public:
     const Filter* find(const std::string& id) const;
     const Shader& shader(uint32_t index) const { return shaders_[index]; }
     uint32_t image(uint32_t index) const { return images_[index]; }
+    // What the user can adjust, once per name, with the filter's own values.
+    std::vector<Param> parameters(const Filter& filter) const;
     bool read(uint32_t blob, std::vector<uint8_t>& out) const;
     // Filters that simulate old, low-resolution pictures want few input lines.
     static bool wantsLowResolution(const std::string& category);
@@ -67,6 +72,7 @@ struct FilterSelection {
     std::string id;              // empty: no filter
     // Lines of the picture the filter reads: 0 automatic, 1 all of them.
     uint32_t lines = 0;
+    std::vector<std::pair<std::string, float>> params;   // changed by the user
     bool operator==(const FilterSelection&) const = default;
 };
 
@@ -81,7 +87,9 @@ public:
 
     // Starts loading in the background when the selection changes. The filter in
     // use keeps running until the new one is ready. True when it changed.
-    bool select(ID3D12Device* device, const FilterSelection& selection, DXGI_FORMAT target);
+    // hdrMode of the target: 0 SDR, 1 scRGB, 2 HDR10. The filters only know SDR:
+    // with HDR they work on an SDR copy and the brightness is put back at the end.
+    bool select(ID3D12Device* device, const FilterSelection& selection, DXGI_FORMAT target, uint32_t hdrMode);
 
     // Call before a command list is opened. True when resources in use have to be
     // replaced: drain the queue, then call commit().
@@ -93,10 +101,16 @@ public:
 
     // source: PIXEL_SHADER_RESOURCE. target: RENDER_TARGET; x/y/width/height is
     // where the picture goes and may lie partly outside. Leaves its own heap, root
-    // signature, viewport and render target bound.
+    // signature, viewport and render target bound. With HDR the source is what the
+    // target already shows there. keep: capture() follows in the same list.
     bool render(ID3D12GraphicsCommandList* list, uint32_t commandSlot, ID3D12Resource* source, DXGI_FORMAT sourceFormat,
                 ID3D12Resource* target, D3D12_CPU_DESCRIPTOR_HANDLE rtv, uint32_t targetWidth, uint32_t targetHeight,
-                float x, float y, uint32_t width, uint32_t height);
+                float x, float y, uint32_t width, uint32_t height, bool keep = false);
+    // The filtered picture at another size, for recordings: the target's format, in
+    // COMMON. Needs createCapture() while no list uses the previous one.
+    bool needsCapture(uint32_t width, uint32_t height) const;
+    bool createCapture(uint32_t width, uint32_t height);
+    ID3D12Resource* capture(ID3D12GraphicsCommandList* list, uint32_t commandSlot);
     // The queue must be idle.
     void shutdown();
 

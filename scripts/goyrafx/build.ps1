@@ -12,7 +12,7 @@ $Repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $VcpkgCommit = '30ef65cad98f08e7197c9a1656fbd871bcb72f2d'
 $QtVersion = '6.8.3'
 $CargoC = '0.10.26'
-$Version = '0.5.0'
+$Version = '0.6.0'
 
 function Step([string]$Text) { Write-Host ''; Write-Host "=== $Text" -ForegroundColor Cyan }
 function Run([scriptblock]$Block, [string]$What) {
@@ -305,6 +305,7 @@ if (-not (Test-Path $sgBin) -or (Get-FileHash $sgBin).Hash -ne $sgSha) {
 }
 New-Item -ItemType Directory -Force "$stage\filters" | Out-Null
 Copy-Item $sgBin "$stage\filters\shaderglass.bin"
+Copy-Item "$src\assets\filters\capturafx.bin" "$stage\filters\capturafx.bin"
 Copy-Item "$inst\share\ffmpeg\copyright" "$stage\licenses\FFMPEG-COPYRIGHT.txt"
 Copy-Item "$inst\share\dav1d\copyright" "$stage\licenses\DAV1D-COPYRIGHT.txt"
 Copy-Item "$inst\share\openssl\copyright" "$stage\licenses\OPENSSL-COPYRIGHT.txt"

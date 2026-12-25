@@ -1,4 +1,5 @@
-// Filtros de ShaderGlass (RetroArch): categoria, busqueda, lista y lineas de entrada.
+// Redes de CapturaFX y filtros de ShaderGlass (RetroArch): categoria, busqueda, lista,
+// lineas de entrada y los ajustes propios de cada filtro.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -10,7 +11,13 @@ VGroup {
     readonly property int lines: veyra.preferences.filterLines ?? 0
     property string category: ""
     property string state_: "off"
+    property string networkState: "off"
+    readonly property string network: veyra.preferences.netScaler || ""
     property var found: []
+    property var parameters: []
+    property var values: ({})        // cambiados desde que se leyeron
+    function loadParameters() { values = {}; parameters = current && settings.expanded ? veyra.pictureFilterParameters(current) : [] }
+    onCurrentChanged: loadParameters()
     readonly property var names: ({
         "anamorphic": "Anamórfico", "anti-aliasing": "Suavizado de bordes (AA)", "auto-box": "Ajuste automático", "bezel": "Marcos de televisor",
         "blurs": "Desenfoques", "border": "Bordes decorativos", "cel": "Dibujo animado", "crt": "CRT (tele de tubo)", "deblur": "Enfoque (deblur)",
@@ -32,16 +39,35 @@ VGroup {
     }
     onVisibleChanged: if (visible && !found.length) refresh()
     Component.onCompleted: if (visible) refresh()
-    Timer { interval: 400; repeat: true; running: panel.visible; triggeredOnStart: true; onTriggered: panel.state_ = veyra.pictureFilterState() }
+    Timer { interval: 400; repeat: true; running: panel.visible; triggeredOnStart: true; onTriggered: { panel.state_ = veyra.pictureFilterState(); panel.networkState = veyra.pictureNetworkState() } }
     Timer { id: typing; interval: 200; onTriggered: panel.refresh() }
 
     VRow {
+        label: "Ampliar con red neuronal"
+        hint: !panel.network ? "Amplía la imagen con las redes de CapturaFX cuando la ventana es más grande que el vídeo."
+            : panel.networkState === "loading" ? "Cargando..."
+            : panel.networkState === "failed" ? "No se pudo cargar. El motivo está en el registro."
+            : panel.networkState === "unsupported" ? "En pausa: no funciona con XeSS."
+            : panel.networkState === "off" ? "En espera: la imagen ya llena la ventana. Baja la resolución de entrada o quita el otro escalador para que actúe."
+            : "Funcionando."
+        hintBelow: true
+        VSelect {
+            objectName: "filter-network"
+            implicitWidth: 220
+            title: "Ampliar con red neuronal"
+            options: [{ id: "", label: "No" }, { id: "cfxsr", label: "CapturaFX Super Resolution" }, { id: "anime4k_rapida", label: "Anime4K rápida" },
+                { id: "anime4k_normal", label: "Anime4K normal" }, { id: "anime4k_alta", label: "Anime4K alta" }]
+            value: (options.find(o => o.id === panel.network) || options[0]).label
+            onPicked: id => veyra.setPreference("netScaler", id)
+        }
+    }
+    VRow {
         label: "Filtro ShaderGlass"
         hint: panel.categories.length < 2 ? "Falta filters\\shaderglass.bin en la carpeta de GoyraFX"
-            : !panel.current ? "Elige un filtro de la lista. Se ve en la ventana; no se guarda en grabaciones ni exportaciones."
+            : !panel.current ? "Elige un filtro de la lista."
             : panel.state_ === "loading" ? "Cargando " + panel.shortName(panel.current) + "..."
             : panel.state_ === "failed" ? "No se pudo cargar " + panel.shortName(panel.current) + ". El motivo está en el registro."
-            : panel.state_ === "unsupported" ? "En pausa: los filtros no funcionan con salida HDR, XeSS, comparación, giro ni ultrapanorámico adaptable."
+            : panel.state_ === "unsupported" ? "En pausa: los filtros no funcionan con XeSS, comparación, giro ni ultrapanorámico adaptable."
             : panel.current
         hintBelow: true
         RowLayout {
@@ -49,6 +75,65 @@ VGroup {
             VButton { objectName: "filter-previous"; text: "<"; ghost: true; Accessible.name: "Filtro anterior"; onClicked: panel.step(-1) }
             VButton { objectName: "filter-next"; text: ">"; ghost: true; Accessible.name: "Filtro siguiente"; onClicked: panel.step(1) }
             VButton { objectName: "filter-off"; text: "Quitar"; ghost: true; enabled: panel.current !== ""; onClicked: veyra.setPreference("filterId", "") }
+        }
+    }
+    VRow {
+        label: "Filtro también al grabar"
+        hint: "Grabaciones, repetición instantánea, capturas y cámara virtual."
+        VSwitch { objectName: "filter-record"; checked: veyra.preferences.filterInRecordings ?? true; onToggled: on => veyra.setPreference("filterInRecordings", on) }
+    }
+    VSubGroup {
+        id: settings
+        objectName: "filter-settings"
+        Layout.fillWidth: true
+        visible: panel.current !== ""
+        label: "Ajustes de " + panel.shortName(panel.current)
+        onExpandedChanged: panel.loadParameters()
+        VButton {
+            objectName: "filter-reset"
+            text: "Valores originales"
+            ghost: true
+            visible: panel.parameters.length > 0
+            onClicked: { veyra.resetPictureFilterParameters(panel.current); panel.loadParameters() }
+        }
+        Text {
+            visible: panel.parameters.length === 0
+            text: "Este filtro no tiene ajustes."
+            color: Theme.t3; font.family: Theme.fontUi; font.pixelSize: Theme.fsBody
+        }
+        ListView {
+            objectName: "filter-parameters"
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(320, contentHeight)
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            model: panel.parameters
+            ScrollBar.vertical: VScrollBar {}
+            delegate: VRow {
+                id: parameter
+                required property var modelData
+                readonly property real amount: panel.values[modelData.name] ?? modelData.value
+                width: ListView.view.width - 12
+                height: implicitHeight
+                label: modelData.label
+                value: String(Number(amount.toFixed(3)))
+                VSlider {
+                    objectName: "parameter-" + parameter.modelData.name
+                    implicitWidth: 110
+                    from: parameter.modelData.min
+                    to: parameter.modelData.max
+                    stepSize: parameter.modelData.step
+                    value: parameter.amount
+                    defaultValue: parameter.modelData.initial
+                    resettable: true
+                    onMoved: amount => {
+                        const next = Object.assign({}, panel.values)
+                        next[parameter.modelData.name] = amount
+                        panel.values = next
+                        veyra.setPictureFilterParameter(panel.current, parameter.modelData.name, amount)
+                    }
+                }
+            }
         }
     }
     VRow {

@@ -83,6 +83,7 @@ ProAddLayerButton 1.0 ProAddLayerButton.qml
 ProAudioPanel 1.0 ProAudioPanel.qml
 ProDisplayPanel 1.0 ProDisplayPanel.qml
 ProFilterPanel 1.0 ProFilterPanel.qml
+ProPictureToolsPanel 1.0 ProPictureToolsPanel.qml
 
 # Dialog components
 DialogLayer 1.0 DialogLayer.qml

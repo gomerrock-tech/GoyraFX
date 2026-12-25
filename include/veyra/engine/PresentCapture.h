@@ -25,11 +25,16 @@ public:
         // and the frame's scheduled scanout/deadline. Consumers that stamp on a
         // presentation grid add this offset so early flips do not distort cadence.
         int64_t pacingOffset100ns=0;
+        // The same picture with the ShaderGlass filter, when a consumer wants it and it is
+        // active: same size, format and state rules as texture.
+        ID3D12Resource* filtered=nullptr;
     };
     virtual ~PresentCapture()=default;
     // true: must present even on a static/paused frame (e.g. screenshot or
     // VirtualCamera's first frame before width > 0).
     virtual bool needsFrame() const {return false;}
+    // true: takes Frame::filtered now. It costs a pass, so only while recording.
+    virtual bool wantsFiltered() const {return false;}
     // true: records/timestamps at actual flip time, so VideoPresenter::prepareAhead()
     // must not pre-record commands ahead of the flip.
     virtual bool blocksPrepareAhead() const {return needsFrame();}
@@ -49,6 +54,7 @@ class PresentCaptureFanout final : public PresentCapture {
 public:
     PresentCaptureFanout(PresentCapture& first,PresentCapture& second):first_(first),second_(second){}
     bool needsFrame()const override{return first_.needsFrame()||second_.needsFrame();}
+    bool wantsFiltered()const override{return first_.wantsFiltered()||second_.wantsFiltered();}
     bool blocksPrepareAhead()const override{return first_.blocksPrepareAhead()||second_.blocksPrepareAhead();}
     bool record(ID3D12GraphicsCommandList* list,const Frame& frame) override {
         const bool a=first_.record(list,frame);

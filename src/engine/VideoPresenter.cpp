@@ -109,7 +109,7 @@ bool createPresentationPasses(gfx::D3D12DeviceContext& ctx,pipeline::EnhanceGrap
     // The output pool contains both parities of every generated subframe.
     // Comparison references follow it, including VFG through 8X.
     if(!pipeline::loadShaderBytes("PresentBlit_vs.dxil",vs)||!pipeline::loadShaderBytes("PresentBlit_ps.dxil",ps)||
-       !opening.blit.create(ctx.device(),vs,ps,pipeline::kOutputPoolSlots+8,graph.outputFormat(),20,true))return false;
+       !opening.blit.create(ctx.device(),vs,ps,pipeline::kOutputPoolSlots+8+kPresentationSlots,graph.outputFormat(),20,true))return false;
     if(!xess)return true;
     std::vector<uint8_t> cs;
     auto& motion=opening.motion;
@@ -546,9 +546,14 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
     if(widthRatio!=1.0f&&!ensureAdaptivePasses(ctx,graph)){view.mode=0;widthRatio=1.0f;}
     auto* blitState=widthRatio!=1.0f?adaptiveBlit_.Get():pass_.pso.Get();
     // ShaderGlass filter: drawn over the blit, in the picture's own rectangle.
-    const bool filterUsable=presentationQueue_&&!sink_.xess()&&!graph.hdrOutput()&&!comparison&&view.quarterTurns()==0&&widthRatio==1.0f;
+    const bool filterUsable=presentationQueue_&&!sink_.xess()&&!comparison&&view.quarterTurns()==0&&widthRatio==1.0f;
     filterBlocked_=!filterSelection_.id.empty()&&!filterUsable;
-    if(!graph.hdrOutput())filter_.select(ctx.device(),filterSelection_,graph.outputFormat());
+    const uint32_t hdrMode=graph.hdrOutput()?(graph.hdr10Output()?2u:1u):0u;
+    filter_.select(ctx.device(),filterSelection_,graph.outputFormat(),hdrMode);
+    // Upscaling network: replaces the picture the blit draws.
+    const bool networkUsable=presentationQueue_&&!sink_.xess();
+    networkBlocked_=!network_.empty()&&!networkUsable;
+    scaler_.select(ctx.device(),network_);
     struct FilterArea{uint32_t width=0,height=0;float x=0,y=0;};
     const auto filterArea=[&]{
         const auto [w,h]=view.renderedSize(float(rc.right),float(rc.bottom),float(graph.workWidth()),float(graph.workHeight()));
@@ -556,9 +561,21 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
         return FilterArea{uint32_t(std::lround(std::max(1.0f,w*sx))),uint32_t(std::lround(std::max(1.0f,h*sy))),
             std::round((rc.right*.5f-view.centerX*w)*sx),std::round((rc.bottom*.5f-view.centerY*h)*sy)};
     };
-    if(filterUsable&&!windowChanging){
+    const auto networkExtent=[&](const FilterArea& area){
+        const bool turned=(view.quarterTurns()&1)!=0;
+        return gfx::NetScaler::canonical({graph.workWidth(),graph.workHeight(),turned?area.height:area.width,turned?area.width:area.height,hdrMode});
+    };
+    // What the filter reads: the network's result or the graph's picture.
+    const auto filterSource=[&]{
+        return networkUsable&&scaler_.ready()?std::pair{scaler_.outputWidth(),scaler_.outputHeight()}:std::pair{graph.workWidth(),graph.workHeight()};
+    };
+    const bool filterCapture=filterUsable&&filterInRecordings_&&capture_&&capture_->wantsFiltered();
+    if(!windowChanging){
         const auto area=filterArea();
-        if(filter_.needsCommit(graph.workWidth(),graph.workHeight(),area.width,area.height)){
+        const auto [filterW,filterH]=filterSource();
+        if((networkUsable&&scaler_.needsCommit(networkExtent(area)))||
+           (filterUsable&&(filter_.needsCommit(filterW,filterH,area.width,area.height)||
+                           (filterCapture&&filter_.ready()&&filter_.needsCapture(graph.workWidth(),graph.workHeight()))))){
             if(prepareOnly)return false;
             retainedFrame_.reset();
         }
@@ -794,13 +811,27 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
     applyHdrMetadata(graph,hdrMetadata,effective,identity);
     bool filterActive=false;
     const auto filterRect=filterArea();
-    if(filterUsable){
-        if(!windowChanging&&filter_.needsCommit(graph.workWidth(),graph.workHeight(),filterRect.width,filterRect.height)){
-            if(!ring.drainQueue())return false;
-            filter_.commit(graph.workWidth(),graph.workHeight(),filterRect.width,filterRect.height,kPresentationSlots);
-        }
-        filterActive=filter_.ready()&&!filter_.needsCommit(graph.workWidth(),graph.workHeight(),filterRect.width,filterRect.height);
+    const auto networkTarget=networkExtent(filterRect);
+    if(networkUsable&&!windowChanging&&scaler_.needsCommit(networkTarget)){
+        if(!ring.drainQueue())return false;
+        scaler_.commit(networkTarget,kPresentationSlots);
     }
+    // While the window moves the previous plan still fits: it only depends on the ratio.
+    const bool networkActive=networkUsable&&scaler_.ready();
+    if(filterUsable){
+        const auto [filterW,filterH]=filterSource();
+        if(!windowChanging&&filter_.needsCommit(filterW,filterH,filterRect.width,filterRect.height)){
+            if(!ring.drainQueue())return false;
+            filter_.commit(filterW,filterH,filterRect.width,filterRect.height,kPresentationSlots);
+        }
+        filterActive=filter_.ready()&&!filter_.needsCommit(filterW,filterH,filterRect.width,filterRect.height);
+        if(filterActive&&filterCapture&&filter_.needsCapture(graph.workWidth(),graph.workHeight())){
+            if(!ring.drainQueue())return false;
+            filter_.createCapture(graph.workWidth(),graph.workHeight());
+        }
+    }
+    const bool toolsActive=tools_.magnifier||tools_.crosshair;
+    ID3D12Resource* filteredCapture=nullptr;
     diagnostics::PresentCallTrace::mark("Inline.window and HDR setup");
     const auto resizeEnd=std::chrono::steady_clock::now();
     if(auto* xess=sink_.xess()){
@@ -845,7 +876,7 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
     const float ditherFlag=(graph.hdrOutput()&&p7Frame)?512.0f:0.0f;   // 256 is the alpha round trip in 2.1.6
     const auto srcDesc=source->GetDesc();
     const auto bbDesc=bb->GetDesc();
-    const bool fastCopy1to1=!filterActive&&!copyBeforePresent_&&!sink_.xess()&&!comparison&&
+    const bool fastCopy1to1=!filterActive&&!networkActive&&!toolsActive&&!copyBeforePresent_&&!sink_.xess()&&!comparison&&
         widthRatio==1.0f&&view.quarterTurns()==0&&view.zoom==1.0f&&view.centerX==0.5f&&view.centerY==0.5f&&
         uint32_t(rc.right)==graph.workWidth()&&uint32_t(rc.bottom)==graph.workHeight()&&
         sink_.bufferWidth()==graph.workWidth()&&sink_.bufferHeight()==graph.workHeight()&&
@@ -894,6 +925,16 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
     barriers[0].Transition.pResource=source;barriers[0].Transition.StateAfter=D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
     barriers[1].Transition.pResource=renderTarget;barriers[1].Transition.StateAfter=D3D12_RESOURCE_STATE_RENDER_TARGET;list->ResourceBarrier(2,barriers);
     D3D12_CPU_DESCRIPTOR_HANDLE rtv{rtvs_->GetCPUDescriptorHandleForHeapStart().ptr+size_t(copyBeforePresent_?4:backBufferIndex)*inc_};
+    // The picture to draw: the graph's own or the one the network enlarged.
+    auto* shown=source;auto shownFormat=graph.outputFormat();
+    unsigned shownSlot=slot+(generated?2:0);
+    if(networkActive&&commandSlot<kPresentationSlots){
+        if(auto* enlarged=scaler_.render(list,commandSlot,source,graph.outputFormat())){
+            shown=enlarged;shownFormat=gfx::NetScaler::kFormat;
+            shownSlot=pipeline::kOutputPoolSlots+8+commandSlot;
+            scaler_.describe(enlarged,{pass_.heap->GetCPUDescriptorHandleForHeapStart().ptr+size_t(shownSlot)*pass_.increment});
+        }
+    }
     // PresentBlit fullscreen quad writes every pixel of the swapchain backbuffer
     // (including letterbox black at PresentBlit.hlsl:259), so ClearRenderTargetView
     // is completely redundant unless alpha-premultiplied overlay compositing is active.
@@ -997,7 +1038,7 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
     // Custom (2026-12-01): the expansion table is a root CBV at b1, so it is bound
     // next to the constants rather than through the descriptor heap.
     if(doviTable_)list->SetGraphicsRootConstantBufferView(2,doviTable_->GetGPUVirtualAddress()+UINT64(doviTableBound_)*kDoviTableSlotBytes);
-    list->SetGraphicsRootDescriptorTable(1,{pass_.heap->GetGPUDescriptorHandleForHeapStart().ptr+size_t(slot+(generated?2:0))*pass_.increment});
+    list->SetGraphicsRootDescriptorTable(1,{pass_.heap->GetGPUDescriptorHandleForHeapStart().ptr+size_t(shownSlot)*pass_.increment});
     list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);list->DrawInstanced(3,1,0,0);
     // The probe must run whenever something consumes it, not only while the
     // statistics panel is open.
@@ -1054,7 +1095,7 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
         // Restore the present state for comparisons, subtitles and provider work.
         list->SetDescriptorHeaps(1,heaps);list->SetGraphicsRootSignature(pass_.rootSig.Get());list->SetPipelineState(blitState);
         list->SetGraphicsRoot32BitConstants(0,20,dims,0);
-        list->SetGraphicsRootDescriptorTable(1,{pass_.heap->GetGPUDescriptorHandleForHeapStart().ptr+size_t(slot+(generated?2:0))*pass_.increment});
+        list->SetGraphicsRootDescriptorTable(1,{pass_.heap->GetGPUDescriptorHandleForHeapStart().ptr+size_t(shownSlot)*pass_.increment});
         probeCurve_=hdrCurve;probeIdentity_=identity;probeIssued=true;
     }
     if(comparison&&!generated&&referencesValid){
@@ -1074,8 +1115,17 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
         }
     }
     if(filterActive){
-        filter_.render(list,commandSlot,source,graph.outputFormat(),renderTarget,rtv,bufferWidth,bufferHeight,
-                       filterRect.x,filterRect.y,filterRect.width,filterRect.height);
+        filter_.render(list,commandSlot,shown,shownFormat,renderTarget,rtv,bufferWidth,bufferHeight,
+                       filterRect.x,filterRect.y,filterRect.width,filterRect.height,filterCapture);
+        if(filterCapture)filteredCapture=filter_.capture(list,commandSlot);
+        list->OMSetRenderTargets(1,&rtv,FALSE,nullptr);
+        list->RSSetViewports(1,&viewport);list->RSSetScissorRects(1,&rect);
+        list->SetDescriptorHeaps(1,heaps);list->SetGraphicsRootSignature(pass_.rootSig.Get());list->SetPipelineState(blitState);
+        list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    }
+    if(toolsActive){
+        toolsPass_.draw(ctx.device(),list,commandSlot,renderTarget,rtv,graph.outputFormat(),hdrMode,bufferWidth,bufferHeight,
+            {filterRect.x,filterRect.y,float(filterRect.width),float(filterRect.height)},tools_);
         list->OMSetRenderTargets(1,&rtv,FALSE,nullptr);
         list->RSSetViewports(1,&viewport);list->RSSetScissorRects(1,&rect);
         list->SetDescriptorHeaps(1,heaps);list->SetGraphicsRootSignature(pass_.rootSig.Get());list->SetPipelineState(blitState);
@@ -1120,11 +1170,10 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
     bool contentRecorded=false;
     CaptureGuard contentGuard{contentTap,contentRecorded};
     if(capture_||contentTap){
-        const uint32_t hdrMode=graph.hdrOutput()?(graph.hdr10Output()?2u:1u):0u;
         const uint32_t preferredWidth=graph.usesPreviewDisplayResolution()?graph.workWidth():graph.sourceWidth();
         const uint32_t preferredHeight=graph.usesPreviewDisplayResolution()?graph.workHeight():graph.sourceHeight();
         PresentCapture::Frame captureFrame{source,graph.outputFormat(),graph.workWidth(),graph.workHeight(),hdrMode,graph.outputDitherStep(),generated,preferredWidth,preferredHeight,graph.highQualityPresentation()};
-        captureFrame.pacingOffset100ns=displaySlotOffset100ns.value_or(0);
+        captureFrame.pacingOffset100ns=displaySlotOffset100ns.value_or(0);captureFrame.filtered=filteredCapture;
         if(capture_)captureRecorded=capture_->record(list,captureFrame);
         if(contentTap){
             // A new blit replaces any prepared frame that did not flip.

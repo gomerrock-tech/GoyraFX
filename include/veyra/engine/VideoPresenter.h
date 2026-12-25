@@ -11,6 +11,8 @@
 #include "veyra/pipeline/DoviEnhancedCurve.h"
 #include "veyra/gfx/CommandSlotRing.h"
 #include "veyra/gfx/FilterChain.h"
+#include "veyra/gfx/NetScaler.h"
+#include "veyra/gfx/PictureTools.h"
 #include "veyra/gfx/ReflexSession.h"
 #include "veyra/gfx/NvidiaVrr.h"
 #include "veyra/engine/PresentationSettings.h"
@@ -178,6 +180,14 @@ public:
         if(filterSelection_==selection)return;
         filterSelection_=selection;prepared_.valid=false;retainedFrame_.reset();
     }
+    // Upscaling network, magnifier, crosshair, and whether recordings get the filter.
+    void setPictureExtras(const std::string& network,const gfx::PictureToolsSettings& tools,bool filterInRecordings){
+        filterInRecordings_=filterInRecordings;
+        if(network_==network&&tools_==tools)return;
+        network_=network;tools_=tools;prepared_.valid=false;retainedFrame_.reset();
+    }
+    // Unsupported: this presentation path cannot run it. Off with a network chosen: nothing to enlarge.
+    gfx::FilterState networkState()const{return networkBlocked_?gfx::FilterState::Unsupported:!network_.empty()&&scaler_.idle()?gfx::FilterState::Off:scaler_.state();}
     gfx::FilterState filterState()const{return filterBlocked_?gfx::FilterState::Unsupported:filter_.state();}
     void setFullscreenFrameStats(int corner){
         if(frameStatsCorner_!=corner){frameStatsCorner_=corner;prepared_.valid=false;}
@@ -378,6 +388,12 @@ private:
     gfx::FilterSelection filterSelection_;
     gfx::FilterChain filter_;
     bool filterBlocked_=false;
+    std::string network_;
+    gfx::NetScaler scaler_;
+    bool networkBlocked_=false;
+    gfx::PictureToolsSettings tools_;
+    gfx::PictureTools toolsPass_;
+    bool filterInRecordings_=true;
     std::chrono::steady_clock::time_point regionCheckedAt_{};
     bool windowOccluded_=false;
     bool presentImpl(gfx::D3D12DeviceContext&,gfx::CommandSlotRing&,pipeline::EnhanceGraph&,unsigned slot,bool generated,bool referencesValid,int comparison,bool baseReference,float split,pipeline::FrameIdentity identity,PreviewView view,int64_t sourcePts100ns,bool retainUnchanged,bool prepareOnly,std::optional<int64_t> displaySlotOffset100ns=std::nullopt);

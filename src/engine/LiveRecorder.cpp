@@ -1843,7 +1843,8 @@ void LiveRecorder::waitIdle(uint32_t timeoutMs){
     }
 }
 
-bool LiveRecorder::record(ID3D12GraphicsCommandList* list,const Frame& frame){
+bool LiveRecorder::record(ID3D12GraphicsCommandList* list,const Frame& input){
+    Frame frame=input;if(frame.filtered)frame.texture=frame.filtered;
     auto& s=*s_;
     std::lock_guard lock(s.m);
     if(!s.armed||!list||!frame.texture)return false;

@@ -3,6 +3,7 @@
 // mausimus (https://github.com/mausimus/ShaderGlass, GPL-3.0), ported from its
 // D3D11 renderer to D3D12.
 #include "veyra/gfx/FilterChain.h"
+#include "FilterGpu.h"
 #include "veyra/Log.h"
 #include "veyra/RuntimePaths.h"
 #include <objbase.h>
@@ -23,45 +24,18 @@
 #include <unordered_map>
 
 namespace veyra::gfx {
-using Microsoft::WRL::ComPtr;
-namespace fs = std::filesystem;
+using namespace filters;
 
 namespace {
 constexpr uint32_t kMaxSize = D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION;
 constexpr uint32_t kMaxBinding = 32;
 constexpr DXGI_FORMAT kColor = DXGI_FORMAT_R8G8B8A8_UNORM;
 
-class Reader {
-public:
-    explicit Reader(const std::vector<uint8_t>& data) : data_(data) {}
-    template <class T> T get() {
-        T value{};
-        if (at_ + sizeof(T) > data_.size()) { ok_ = false; return value; }
-        std::memcpy(&value, data_.data() + at_, sizeof(T));
-        at_ += sizeof(T);
-        return value;
-    }
-    std::string text() {
-        const size_t size = get<uint16_t>();
-        if (at_ + size > data_.size()) { ok_ = false; return {}; }
-        std::string value(reinterpret_cast<const char*>(data_.data()) + at_, size);
-        at_ += size;
-        return value;
-    }
-    // Every element takes at least one byte, so a damaged count cannot allocate much.
-    uint32_t count(uint32_t value) { if (value > data_.size() - std::min(at_, data_.size())) { ok_ = false; return 0; } return value; }
-    FilterLibrary::Options options() {
-        FilterLibrary::Options out;
-        for (uint32_t n = get<uint8_t>(); n-- > 0 && ok_;) { auto key = text(); auto value = text(); out.emplace_back(std::move(key), std::move(value)); }
-        return out;
-    }
-    bool ok() const { return ok_; }
-private:
-    const std::vector<uint8_t>& data_;
-    size_t at_ = 0;
-    bool ok_ = true;
-};
-
+FilterLibrary::Options readOptions(Reader& r) {
+    FilterLibrary::Options out;
+    for (uint32_t n = r.get<uint8_t>(); n-- > 0 && r.ok();) { auto key = r.text(); auto value = r.text(); out.emplace_back(std::move(key), std::move(value)); }
+    return out;
+}
 const std::string* option(const FilterLibrary::Options& options, std::string_view key) {
     for (const auto& o : options) if (o.first == key) return &o.second;
     return nullptr;
@@ -96,43 +70,6 @@ std::optional<unsigned> numbered(const std::string& name, std::string_view prefi
         value = value * 10 + unsigned(name[i] - '0');
     }
     return value;
-}
-D3D12_RESOURCE_BARRIER transition(ID3D12Resource* resource, D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after) {
-    D3D12_RESOURCE_BARRIER b{};
-    b.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-    b.Transition = {resource, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, before, after};
-    return b;
-}
-ComPtr<ID3D12Resource> uploadBuffer(ID3D12Device* device, uint64_t bytes) {
-    const D3D12_HEAP_PROPERTIES hp{D3D12_HEAP_TYPE_UPLOAD, D3D12_CPU_PAGE_PROPERTY_UNKNOWN, D3D12_MEMORY_POOL_UNKNOWN, 0, 0};
-    const D3D12_RESOURCE_DESC rd{D3D12_RESOURCE_DIMENSION_BUFFER, 0, bytes, 1, 1, 1, DXGI_FORMAT_UNKNOWN, {1, 0},
-                                 D3D12_TEXTURE_LAYOUT_ROW_MAJOR, D3D12_RESOURCE_FLAG_NONE};
-    ComPtr<ID3D12Resource> out;
-    device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &rd, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&out));
-    return out;
-}
-ComPtr<ID3D12Resource> texture(ID3D12Device* device, uint32_t width, uint32_t height, DXGI_FORMAT format, bool target, D3D12_RESOURCE_STATES state) {
-    const D3D12_HEAP_PROPERTIES hp{D3D12_HEAP_TYPE_DEFAULT, D3D12_CPU_PAGE_PROPERTY_UNKNOWN, D3D12_MEMORY_POOL_UNKNOWN, 0, 0};
-    D3D12_RESOURCE_DESC rd{};
-    rd.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D; rd.Width = width; rd.Height = height;
-    rd.DepthOrArraySize = 1; rd.MipLevels = 1; rd.Format = format; rd.SampleDesc.Count = 1;
-    if (target) rd.Flags = D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
-    ComPtr<ID3D12Resource> out;
-    if (FAILED(device->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &rd, state, nullptr, IID_PPV_ARGS(&out))))
-        log::error("filter", std::format("texture {}x{} format {} failed", width, height, int(format)));
-    return out;
-}
-bool rootSignature(ID3D12Device* device, const D3D12_ROOT_SIGNATURE_DESC& desc, ComPtr<ID3D12RootSignature>& out) {
-    ComPtr<ID3DBlob> blob, errors;
-    return SUCCEEDED(D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &blob, &errors)) &&
-        SUCCEEDED(device->CreateRootSignature(0, blob->GetBufferPointer(), blob->GetBufferSize(), IID_PPV_ARGS(&out)));
-}
-bool readFile(const fs::path& path, std::vector<uint8_t>& out) {
-    std::ifstream file(path, std::ios::binary | std::ios::ate);
-    if (!file) return false;
-    out.resize(size_t(file.tellg()));
-    file.seekg(0);
-    return bool(file.read(reinterpret_cast<char*>(out.data()), std::streamsize(out.size())));
 }
 void writeSize(float* to, uint32_t width, uint32_t height) {
     to[0] = float(width); to[1] = float(height); to[2] = 1.0f / float(width); to[3] = 1.0f / float(height);
@@ -170,7 +107,7 @@ bool FilterLibrary::load(const fs::path& path) {
         s.params.resize(r.count(r.get<uint16_t>()));
         for (auto& p : s.params) {
             p.name = r.text(); p.buffer = r.get<int8_t>(); p.offset = r.get<uint16_t>(); p.size = r.get<uint16_t>();
-            r.get<float>(); r.get<float>(); p.value = r.get<float>(); r.get<float>(); r.text();
+            p.min = r.get<float>(); p.max = r.get<float>(); p.value = r.get<float>(); p.step = r.get<float>(); p.description = r.text();
         }
         s.samplers.resize(r.count(r.get<uint8_t>()));
         for (auto& t : s.samplers) { t.name = r.text(); t.binding = r.get<uint8_t>(); }
@@ -183,7 +120,7 @@ bool FilterLibrary::load(const fs::path& path) {
         f.name = r.text(); f.category = r.text();
         for (auto* group : {&f.passes, &f.images}) {
             group->resize(r.count(r.get<uint16_t>()));
-            for (auto& u : *group) { u.target = r.get<uint32_t>(); u.options = r.options(); }
+            for (auto& u : *group) { u.target = r.get<uint32_t>(); u.options = readOptions(r); }
         }
         f.overrides.resize(r.count(r.get<uint16_t>()));
         for (auto& o : f.overrides) { o.first = r.text(); o.second = r.get<float>(); }
@@ -198,6 +135,15 @@ bool FilterLibrary::load(const fs::path& path) {
 const FilterLibrary::Filter* FilterLibrary::find(const std::string& id) const {
     for (const auto& f : filters_) if (id.size() == f.category.size() + 1 + f.name.size() && id.starts_with(f.category) && id.ends_with(f.name)) return &f;
     return nullptr;
+}
+std::vector<FilterLibrary::Param> FilterLibrary::parameters(const Filter& filter) const {
+    std::vector<Param> out;
+    for (const auto& use : filter.passes) for (const auto& p : shaders_[use.target].params) {
+        if (p.size != 4 || !(p.min < p.max) || std::any_of(out.begin(), out.end(), [&](const Param& o) { return o.name == p.name; })) continue;
+        out.push_back(p);
+        for (const auto& o : filter.overrides) if (o.first == p.name) { out.back().value = o.second; break; }
+    }
+    return out;
 }
 bool FilterLibrary::read(uint32_t blob, std::vector<uint8_t>& out) const {
     if (blob >= blobs_.size()) return false;
@@ -242,12 +188,14 @@ struct FilterChain::Prepared {
     uint32_t history = 0;             // older originals kept
     uint32_t constantBytes = 0, descriptors = 0;
     ComPtr<ID3D12RootSignature> inputRoot;
-    ComPtr<ID3D12PipelineState> inputPipeline;
+    ComPtr<ID3D12PipelineState> inputPipeline, outputPipeline;
+    DXGI_FORMAT inputFormat = kColor;
     ComPtr<ID3D12Resource> vertices;
     bool imagesReady = false;
     std::unordered_map<std::string, uint32_t> aliases;
 
-    bool create(ID3D12Device* device, const FilterLibrary::Filter& selected, DXGI_FORMAT target, const std::atomic<bool>& cancel);
+    bool create(ID3D12Device* device, const FilterLibrary::Filter& selected, DXGI_FORMAT target, bool hdr, const std::atomic<bool>& cancel);
+    void setParameters(const std::vector<std::pair<std::string, float>>& values);
     Binding resolve(const std::string& name, uint32_t pass) const;
     bool loadImage(ID3D12Device* device, IWICImagingFactory* factory, const FilterLibrary::Use& use, Image& out);
 };
@@ -295,9 +243,21 @@ bool FilterChain::Prepared::loadImage(ID3D12Device* device, IWICImagingFactory* 
     return SUCCEEDED(hr);
 }
 
-bool FilterChain::Prepared::create(ID3D12Device* device, const FilterLibrary::Filter& selected, DXGI_FORMAT target, const std::atomic<bool>& cancel) {
+void FilterChain::Prepared::setParameters(const std::vector<std::pair<std::string, float>>& values) {
+    for (auto& pass : passes) for (const auto& p : pass.shader->params) {
+        if (p.size != 4) continue;
+        float value = p.value;
+        for (const auto& o : filter->overrides) if (o.first == p.name) { value = o.second; break; }
+        if (p.min < p.max) for (const auto& v : values) if (v.first == p.name) { value = std::clamp(v.second, p.min, p.max); break; }
+        std::memcpy(pass.constants[p.buffer == 0 ? 0 : 1].data() + p.offset, &value, 4);
+    }
+}
+
+bool FilterChain::Prepared::create(ID3D12Device* device, const FilterLibrary::Filter& selected, DXGI_FORMAT target, bool hdr, const std::atomic<bool>& cancel) {
     const auto& library = FilterLibrary::instance();
     filter = &selected; id = selected.id();
+    // An SDR picture inside HDR keeps two more bits.
+    if (hdr) inputFormat = DXGI_FORMAT_R10G10B10A2_UNORM;
     // Quad of ShaderGlass: position in 0..1 (placed by MVP), then the texture coordinate.
     static constexpr float quad[] = {0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 0, 1, 1, 0};
     vertices = uploadBuffer(device, sizeof(quad));
@@ -330,7 +290,7 @@ bool FilterChain::Prepared::create(ID3D12Device* device, const FilterLibrary::Fi
         auto& pass = passes[i];
         pass.shader = &library.shader(selected.passes[i].target);
         pass.options = &selected.passes[i].options;
-        pass.format = i + 1 == passes.size() ? target : passFormat(*pass.shader, *pass.options);
+        pass.format = i + 1 == passes.size() ? (hdr ? inputFormat : target) : passFormat(*pass.shader, *pass.options);
         if (const auto* alias = option(*pass.options, "alias"); alias && !alias->empty()) aliases.try_emplace(*alias, i);
         for (const char* key : {"frame_count_mod", "framecount_mod"})
             if (const auto* value = option(*pass.options, key)) pass.frameModulo = uint32_t(std::max(0.0, std::atof(value->c_str())));
@@ -338,17 +298,12 @@ bool FilterChain::Prepared::create(ID3D12Device* device, const FilterLibrary::Fi
             auto& bytes = pass.constants[p.buffer == 0 ? 0 : 1];
             if (bytes.size() < size_t(p.offset) + p.size) bytes.resize(size_t(p.offset) + p.size);
         }
-        for (const auto& p : pass.shader->params) {
-            if (p.size != 4) continue;
-            float value = p.value;
-            for (const auto& o : selected.overrides) if (o.first == p.name) { value = o.second; break; }
-            std::memcpy(pass.constants[p.buffer == 0 ? 0 : 1].data() + p.offset, &value, 4);
-        }
         for (unsigned b = 0; b < 2; ++b) {
             pass.constantOffset[b] = constantBytes;
             constantBytes += (uint32_t(pass.constants[b].size()) + 255u) & ~255u;
         }
     }
+    setParameters({});
     std::vector<uint8_t> vertex, pixel;
     for (uint32_t i = 0; i < passes.size(); ++i) {
         if (cancel) return false;
@@ -400,25 +355,16 @@ bool FilterChain::Prepared::create(ID3D12Device* device, const FilterLibrary::Fi
             return false;
         }
     }
-    const D3D12_DESCRIPTOR_RANGE range{D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0, 0, 0};
+    const D3D12_DESCRIPTOR_RANGE range{D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 2, 0, 0, 0};
     D3D12_ROOT_PARAMETER params[2]{};
-    params[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS; params[0].Constants.Num32BitValues = 4;
+    params[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS; params[0].Constants.Num32BitValues = 10;
     params[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; params[1].DescriptorTable = {1, &range};
-    D3D12_STATIC_SAMPLER_DESC linear{};
-    linear.Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
-    linear.AddressU = linear.AddressV = linear.AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
-    linear.MaxLOD = D3D12_FLOAT32_MAX;
+    const auto linear = linearClamp();
     if (!readFile(runtime::shaderDirectory() / L"FilterInput_vs.dxil", vertex) || !readFile(runtime::shaderDirectory() / L"FilterInput_ps.dxil", pixel) ||
         !rootSignature(device, {2, params, 1, &linear, D3D12_ROOT_SIGNATURE_FLAG_NONE}, inputRoot)) return false;
-    D3D12_GRAPHICS_PIPELINE_STATE_DESC pd{};
-    pd.pRootSignature = inputRoot.Get();
-    pd.VS = {vertex.data(), vertex.size()}; pd.PS = {pixel.data(), pixel.size()};
-    pd.BlendState.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
-    pd.SampleMask = UINT_MAX;
-    pd.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID; pd.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
-    pd.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-    pd.NumRenderTargets = 1; pd.RTVFormats[0] = kColor; pd.SampleDesc.Count = 1;
-    return SUCCEEDED(device->CreateGraphicsPipelineState(&pd, IID_PPV_ARGS(&inputPipeline)));
+    inputPipeline = trianglePipeline(device, inputRoot.Get(), vertex, pixel, inputFormat);
+    outputPipeline = trianglePipeline(device, inputRoot.Get(), vertex, pixel, target);
+    return inputPipeline && outputPipeline;
 }
 
 struct FilterChain::Impl {
@@ -431,6 +377,8 @@ struct FilterChain::Impl {
     ComPtr<ID3D12Device> device;
     FilterSelection selection;
     DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
+    uint32_t hdrMode = 0;
+    bool newParameters = false;
     std::atomic<FilterState> state{FilterState::Off};
 
     // Background preparation.
@@ -446,7 +394,11 @@ struct FilterChain::Impl {
     std::vector<Target> targets;                       // every pass; the last one only for its feedback
     std::vector<ComPtr<ID3D12Resource>> originals;     // ring: current and older inputs
     uint32_t originalWidth = 1, originalHeight = 1, originalRtv = 0;
-    ComPtr<ID3D12DescriptorHeap> srvs, rtvs;
+    ComPtr<ID3D12Resource> hdrPicture;                 // HDR: what the window showed before the filter
+    ComPtr<ID3D12Resource> captured;
+    uint32_t captureWidth = 0, captureHeight = 0;
+    ViewStage views;
+    ComPtr<ID3D12DescriptorHeap> srvs, rtvs, captureRtv;
     ComPtr<ID3D12Resource> constants;
     uint8_t* constantMemory = nullptr;
     UINT srvStep = 0, rtvStep = 0;
@@ -469,10 +421,24 @@ struct FilterChain::Impl {
         return std::clamp(e.viewHeight / 4, std::min(120u, e.sourceHeight), e.sourceHeight);
     }
     void clearSized() {
-        targets.clear(); originals.clear(); srvs.Reset(); rtvs.Reset(); constants.Reset(); constantMemory = nullptr; sized = false;
+        targets.clear(); originals.clear(); hdrPicture.Reset(); captured.Reset(); captureRtv.Reset(); captureWidth = captureHeight = 0; views.reset(); srvs.Reset(); rtvs.Reset(); constants.Reset(); constantMemory = nullptr; sized = false;
     }
     bool resize(const Extent& e, uint32_t commandSlots);
     void fillSizes(const Extent& e);
+    // inputRoot and one of its pipelines bound; two descriptors from `at`.
+    void convert(ID3D12GraphicsCommandList* list, UINT at, ID3D12Resource* from, DXGI_FORMAT format, uint32_t fromWidth, uint32_t fromHeight,
+                 float width, float height, int mode, float x = 0, float y = 0) {
+        const auto cpu = srvs->GetCPUDescriptorHandleForHeapStart();
+        views.srv(from, format, {cpu.ptr + SIZE_T(at) * srvStep});
+        views.srv(mode >= 5 ? hdrPicture.Get() : nullptr, this->format, {cpu.ptr + SIZE_T(at + 1) * srvStep});
+        struct { float sizes[4]; int mode; float white, peak, unused, corner[2]; } values{
+            {float(fromWidth), float(fromHeight), width, height}, mode, 203.0f, 2000.0f, 0, {x, y}};
+        list->SetGraphicsRoot32BitConstants(0, 10, &values, 0);
+        list->SetGraphicsRootDescriptorTable(1, {srvs->GetGPUDescriptorHandleForHeapStart().ptr + uint64_t(at) * srvStep});
+        list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        list->DrawInstanced(3, 1, 0, 0);
+    }
+    uint32_t perSlot() const { return active->descriptors + 6; }   // input, output and capture take two each
 };
 
 bool FilterChain::Impl::resize(const Extent& e, uint32_t commandSlots) {
@@ -483,8 +449,8 @@ bool FilterChain::Impl::resize(const Extent& e, uint32_t commandSlots) {
     originalWidth = std::clamp(uint32_t(std::lround(double(e.sourceWidth) * originalHeight / e.sourceHeight)), 1u, kMaxSize);
     srvStep = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
     rtvStep = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
-    D3D12_DESCRIPTOR_HEAP_DESC hd{D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, slots * (f.descriptors + 1), D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, 0};
-    if (FAILED(device->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&srvs)))) return false;
+    D3D12_DESCRIPTOR_HEAP_DESC hd{D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, slots * perSlot(), D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, 0};
+    if (FAILED(device->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&srvs))) || !views.initialize(device.Get(), 64)) return false;
     hd = {D3D12_DESCRIPTOR_HEAP_TYPE_RTV, UINT(f.passes.size()) * 2 + f.history + 1, D3D12_DESCRIPTOR_HEAP_FLAG_NONE, 0};
     if (FAILED(device->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&rtvs)))) return false;
     constants = uploadBuffer(device.Get(), std::max<uint64_t>(256, uint64_t(f.constantBytes) * slots));
@@ -494,7 +460,7 @@ bool FilterChain::Impl::resize(const Extent& e, uint32_t commandSlots) {
     UINT next = 0;
     originalRtv = next;
     for (uint32_t i = 0; i <= f.history; ++i) {
-        originals.push_back(texture(device.Get(), originalWidth, originalHeight, kColor, true, rest));
+        originals.push_back(texture(device.Get(), originalWidth, originalHeight, f.inputFormat, true, rest));
         if (!originals.back()) return false;
         device->CreateRenderTargetView(originals.back().Get(), nullptr, rtv(next++));
     }
@@ -516,12 +482,16 @@ bool FilterChain::Impl::resize(const Extent& e, uint32_t commandSlots) {
         t.width = last ? e.viewWidth : axis("x", sourceWidth, e.viewWidth);
         t.height = last ? e.viewHeight : axis("y", sourceHeight, e.viewHeight);
         t.rtv = next; next += 2;
-        for (unsigned k = 0; k < (f.feedback[i] && !last ? 2u : last && !f.feedback[i] ? 0u : 1u); ++k) {
+        for (unsigned k = 0; k < (f.feedback[i] ? 2u : 1u); ++k) {
             t.texture[k] = texture(device.Get(), t.width, t.height, pass.format, true, rest);
             if (!t.texture[k]) return false;
             device->CreateRenderTargetView(t.texture[k].Get(), nullptr, rtv(t.rtv + k));
         }
         sourceWidth = t.width; sourceHeight = t.height;
+    }
+    if (hdrMode) {
+        hdrPicture = texture(device.Get(), e.viewWidth, e.viewHeight, format, false, rest);
+        if (!hdrPicture) return false;
     }
     fillSizes(e);
     sized = true;
@@ -571,16 +541,17 @@ void FilterChain::Impl::fillSizes(const Extent& e) {
 FilterChain::FilterChain() : p_(std::make_unique<Impl>()) {}
 FilterChain::~FilterChain() { p_->stopWorker(); }
 
-bool FilterChain::select(ID3D12Device* device, const FilterSelection& selection, DXGI_FORMAT target) {
+bool FilterChain::select(ID3D12Device* device, const FilterSelection& selection, DXGI_FORMAT target, uint32_t hdrMode) {
     auto& p = *p_;
-    if (p.device.Get() == device && p.selection == selection && p.format == target) return false;
-    const bool same = p.device.Get() == device && p.format == target && p.selection.id == selection.id;
+    if (p.device.Get() == device && p.selection == selection && p.format == target && p.hdrMode == hdrMode) return false;
+    const bool same = p.device.Get() == device && p.format == target && p.hdrMode == hdrMode && p.selection.id == selection.id;
     p.selection = selection;
-    if (same) return true;                   // only the input lines changed: commit() resizes
+    p.newParameters = true;
+    if (same) return true;                   // lines: commit() resizes; parameters: render() applies them
     p.stopWorker();
     // Another device or format: the old objects cannot be used any more.
-    if (p.device.Get() != device || p.format != target) { p.clearRequested = false; p.clearSized(); p.active.reset(); }
-    p.device = device; p.format = target;
+    if (p.device.Get() != device || p.format != target || p.hdrMode != hdrMode) { p.clearRequested = false; p.clearSized(); p.active.reset(); }
+    p.device = device; p.format = target; p.hdrMode = hdrMode;
     if (selection.id.empty()) { p.clearRequested = p.active != nullptr; p.state = FilterState::Off; return true; }
     p.clearRequested = false;
     const auto* filter = FilterLibrary::instance().find(selection.id);
@@ -590,10 +561,10 @@ bool FilterChain::select(ID3D12Device* device, const FilterSelection& selection,
         return true;
     }
     p.state = FilterState::Loading;
-    p.worker = std::thread([&p, filter, target, held = ComPtr<ID3D12Device>(device)] {
+    p.worker = std::thread([&p, filter, target, hdrMode, held = ComPtr<ID3D12Device>(device)] {
         const auto begin = std::chrono::steady_clock::now();
         auto prepared = std::make_unique<Prepared>();
-        const bool ok = prepared->create(held.Get(), *filter, target, p.cancel);
+        const bool ok = prepared->create(held.Get(), *filter, target, hdrMode != 0, p.cancel);
         if (p.cancel) return;
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count();
         if (ok) { p.pending = std::move(prepared); log::info("filter", std::format("{} loaded in {:.0f} ms", filter->id(), ms)); }
@@ -616,6 +587,7 @@ bool FilterChain::commit(uint32_t sw, uint32_t sh, uint32_t vw, uint32_t vh, uin
         p.finished = false;
         p.clearSized();
         p.active = std::move(p.pending);   // empty after a failure
+        p.newParameters = true;
     }
     if (!p.active || !sw || !sh || !vw || !vh || vw > kMaxSize || vh > kMaxSize) return false;
     const Impl::Extent wanted{sw, sh, vw, vh, p.selection.lines};
@@ -633,13 +605,15 @@ FilterState FilterChain::state() const { return p_->state; }
 
 bool FilterChain::render(ID3D12GraphicsCommandList* list, uint32_t commandSlot, ID3D12Resource* source, DXGI_FORMAT sourceFormat,
                          ID3D12Resource* target, D3D12_CPU_DESCRIPTOR_HANDLE rtv, uint32_t targetWidth, uint32_t targetHeight,
-                         float x, float y, uint32_t width, uint32_t height) {
+                         float x, float y, uint32_t width, uint32_t height, bool keep) {
     auto& p = *p_;
     if (!ready() || commandSlot >= p.slots || width != p.extent.viewWidth || height != p.extent.viewHeight) return false;
     auto& f = *p.active;
     constexpr auto rest = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
     std::vector<D3D12_RESOURCE_BARRIER> barriers;
     const auto flush = [&] { if (!barriers.empty()) list->ResourceBarrier(UINT(barriers.size()), barriers.data()); barriers.clear(); };
+    // Another filter may still be loading with its own parameters.
+    if (p.newParameters && f.id == p.selection.id) { f.setParameters(p.selection.params); p.fillSizes(p.extent); p.newParameters = false; }
     if (!f.imagesReady) {
         for (auto& image : f.images) {
             D3D12_TEXTURE_COPY_LOCATION to{image.texture.Get(), D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, {}}, from{image.upload.Get(), D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT, {}};
@@ -654,35 +628,41 @@ bool FilterChain::render(ID3D12GraphicsCommandList* list, uint32_t commandSlot, 
     list->SetDescriptorHeaps(1, heaps);
     const auto cpu = p.srvs->GetCPUDescriptorHandleForHeapStart();
     const auto gpu = p.srvs->GetGPUDescriptorHandleForHeapStart();
-    UINT slot = commandSlot * (f.descriptors + 1);
+    UINT slot = commandSlot * p.perSlot();
     const auto view = [&](ID3D12Resource* resource, DXGI_FORMAT format, UINT at) {
-        D3D12_SHADER_RESOURCE_VIEW_DESC d{};
-        d.Format = format; d.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
-        d.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING; d.Texture2D.MipLevels = 1;
-        p.device->CreateShaderResourceView(resource, &d, {cpu.ptr + SIZE_T(at) * p.srvStep});
+        p.views.srv(resource, format, {cpu.ptr + SIZE_T(at) * p.srvStep});
     };
-    const auto area = [&](float left, float top, float w, float h, uint32_t limitW, uint32_t limitH) {
-        const D3D12_VIEWPORT viewport{left, top, w, h, 0, 1};
-        const D3D12_RECT scissor{0, 0, LONG(limitW), LONG(limitH)};
-        list->RSSetViewports(1, &viewport); list->RSSetScissorRects(1, &scissor);
+    // The visible part of the picture, copied from what the target shows now.
+    const auto copyShown = [&](ID3D12Resource* to) {
+        const LONG left = LONG(std::lround(x)), top = LONG(std::lround(y));
+        const LONG x0 = std::max(left, 0L), y0 = std::max(top, 0L);
+        const LONG x1 = std::min(left + LONG(width), LONG(targetWidth)), y1 = std::min(top + LONG(height), LONG(targetHeight));
+        if (x1 <= x0 || y1 <= y0) return;
+        barriers.push_back(transition(target, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_COPY_SOURCE));
+        barriers.push_back(transition(to, rest, D3D12_RESOURCE_STATE_COPY_DEST)); flush();
+        const D3D12_TEXTURE_COPY_LOCATION dst{to, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, {}}, src{target, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, {}};
+        const D3D12_BOX box{UINT(x0), UINT(y0), 0, UINT(x1), UINT(y1), 1};
+        list->CopyTextureRegion(&dst, UINT(x0 - left), UINT(y0 - top), 0, &src, &box);
+        barriers.push_back(transition(target, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET));
+        barriers.push_back(transition(to, D3D12_RESOURCE_STATE_COPY_DEST, rest)); flush();
     };
 
     // Input of the chain.
     const uint32_t ring = uint32_t(p.originals.size()), current = uint32_t(p.frame % ring);
     auto* original = p.originals[current].Get();
-    view(source, sourceFormat, slot);
+    uint32_t readWidth = p.extent.sourceWidth, readHeight = p.extent.sourceHeight;
+    if (p.hdrMode) {
+        copyShown(p.hdrPicture.Get());
+        source = p.hdrPicture.Get(); sourceFormat = p.format; readWidth = width; readHeight = height;
+    }
     barriers.push_back(transition(original, rest, D3D12_RESOURCE_STATE_RENDER_TARGET)); flush();
     auto to = p.rtv(p.originalRtv + current);
     list->OMSetRenderTargets(1, &to, FALSE, nullptr);
-    area(0, 0, float(p.originalWidth), float(p.originalHeight), p.originalWidth, p.originalHeight);
+    setArea(list, 0, 0, float(p.originalWidth), float(p.originalHeight), p.originalWidth, p.originalHeight);
     list->SetGraphicsRootSignature(f.inputRoot.Get()); list->SetPipelineState(f.inputPipeline.Get());
-    const float sizes[4] = {float(p.extent.sourceWidth), float(p.extent.sourceHeight), float(p.originalWidth), float(p.originalHeight)};
-    list->SetGraphicsRoot32BitConstants(0, 4, sizes, 0);
-    list->SetGraphicsRootDescriptorTable(1, {gpu.ptr + uint64_t(slot) * p.srvStep});
-    list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    list->DrawInstanced(3, 1, 0, 0);
+    p.convert(list, slot, source, sourceFormat, readWidth, readHeight, float(p.originalWidth), float(p.originalHeight), p.hdrMode == 2 ? 1 : p.hdrMode ? 2 : 0);
     barriers.push_back(transition(original, D3D12_RESOURCE_STATE_RENDER_TARGET, rest)); flush();
-    ++slot;
+    slot += 6;
 
     list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
     const D3D12_VERTEX_BUFFER_VIEW quad{f.vertices->GetGPUVirtualAddress(), 96, 24};
@@ -690,6 +670,8 @@ bool FilterChain::render(ID3D12GraphicsCommandList* list, uint32_t commandSlot, 
     // The library's animations are written for 60 frames per second.
     const auto clock = uint32_t(std::chrono::duration<double>(std::chrono::steady_clock::now() - p.started).count() * 60.0);
     const unsigned now = unsigned(p.frame & 1);
+    // The last pass draws straight into the window unless somebody reads its result.
+    const bool composed = p.hdrMode || keep || f.feedback.back();
     for (uint32_t i = 0; i < f.passes.size(); ++i) {
         auto& pass = f.passes[i];
         auto& out = p.targets[i];
@@ -699,10 +681,10 @@ bool FilterChain::render(ID3D12GraphicsCommandList* list, uint32_t commandSlot, 
             ID3D12Resource* resource = nullptr;
             DXGI_FORMAT format = kColor;
             switch (b.kind) {
-            case Binding::Original: resource = p.originals[(current + ring - std::min(b.index, ring - 1)) % ring].Get(); break;
+            case Binding::Original: resource = p.originals[(current + ring - std::min(b.index, ring - 1)) % ring].Get(); format = f.inputFormat; break;
             case Binding::Output: resource = p.targets[b.index].texture[f.feedback[b.index] ? now : 0].Get(); format = f.passes[b.index].format; break;
             case Binding::Feedback:
-                resource = p.targets[b.index].texture[b.index + 1 == f.passes.size() ? 0 : 1 - now].Get(); format = f.passes[b.index].format; break;
+                resource = p.targets[b.index].texture[1 - now].Get(); format = f.passes[b.index].format; break;
             case Binding::Image: resource = f.images[b.index].texture.Get(); break;
             case Binding::Empty: break;
             }
@@ -723,44 +705,66 @@ bool FilterChain::render(ID3D12GraphicsCommandList* list, uint32_t commandSlot, 
         if (pass.slots) list->SetGraphicsRootDescriptorTable(2, {gpu.ptr + uint64_t(slot) * p.srvStep});
         slot += pass.slots;
         ID3D12Resource* written = nullptr;
-        if (last) {
+        if (last && !composed) {
             list->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
-            area(x, y, float(width), float(height), targetWidth, targetHeight);
+            setArea(list, x, y, float(width), float(height), targetWidth, targetHeight);
         } else {
             const unsigned k = f.feedback[i] ? now : 0;
             written = out.texture[k].Get();
             barriers.push_back(transition(written, rest, D3D12_RESOURCE_STATE_RENDER_TARGET)); flush();
             to = p.rtv(out.rtv + k);
             list->OMSetRenderTargets(1, &to, FALSE, nullptr);
-            area(0, 0, float(out.width), float(out.height), out.width, out.height);
+            setArea(list, 0, 0, float(out.width), float(out.height), out.width, out.height);
         }
         list->DrawInstanced(4, 1, 0, 0);
         if (written) { barriers.push_back(transition(written, D3D12_RESOURCE_STATE_RENDER_TARGET, rest)); flush(); }
     }
-    if (f.feedback.back()) {
-        // The visible part of the final picture is what the next frame reads.
-        const LONG left = LONG(std::lround(x)), top = LONG(std::lround(y));
-        const LONG x0 = std::max(left, 0L), y0 = std::max(top, 0L);
-        const LONG x1 = std::min(left + LONG(width), LONG(targetWidth)), y1 = std::min(top + LONG(height), LONG(targetHeight));
-        if (x1 > x0 && y1 > y0) {
-            auto* kept = p.targets.back().texture[0].Get();
-            barriers.push_back(transition(target, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_COPY_SOURCE));
-            barriers.push_back(transition(kept, rest, D3D12_RESOURCE_STATE_COPY_DEST)); flush();
-            const D3D12_TEXTURE_COPY_LOCATION dst{kept, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, {}}, src{target, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, {}};
-            const D3D12_BOX box{UINT(x0), UINT(y0), 0, UINT(x1), UINT(y1), 1};
-            list->CopyTextureRegion(&dst, UINT(x0 - left), UINT(y0 - top), 0, &src, &box);
-            barriers.push_back(transition(target, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET));
-            barriers.push_back(transition(kept, D3D12_RESOURCE_STATE_COPY_DEST, rest)); flush();
-        }
+    if (composed) {
+        list->SetGraphicsRootSignature(f.inputRoot.Get()); list->SetPipelineState(f.outputPipeline.Get());
+        list->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
+        setArea(list, x, y, float(width), float(height), targetWidth, targetHeight);
+        p.convert(list, commandSlot * p.perSlot() + 2, p.targets.back().texture[f.feedback.back() ? now : 0].Get(), f.passes.back().format,
+                  width, height, float(width), float(height), p.hdrMode == 2 ? 5 : p.hdrMode ? 6 : 0, x, y);
     }
     ++p.frame;
     return true;
+}
+
+bool FilterChain::needsCapture(uint32_t width, uint32_t height) const { return p_->captureWidth != width || p_->captureHeight != height; }
+bool FilterChain::createCapture(uint32_t width, uint32_t height) {
+    auto& p = *p_;
+    p.captured.Reset(); p.captureRtv.Reset(); p.captureWidth = p.captureHeight = 0;
+    if (!ready() || !width || !height) return false;
+    const D3D12_DESCRIPTOR_HEAP_DESC hd{D3D12_DESCRIPTOR_HEAP_TYPE_RTV, 1, D3D12_DESCRIPTOR_HEAP_FLAG_NONE, 0};
+    auto created = texture(p.device.Get(), width, height, p.format, true, D3D12_RESOURCE_STATE_COMMON);
+    if (!created || FAILED(p.device->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&p.captureRtv)))) return false;
+    p.device->CreateRenderTargetView(created.Get(), nullptr, p.captureRtv->GetCPUDescriptorHandleForHeapStart());
+    p.captured = std::move(created); p.captureWidth = width; p.captureHeight = height;
+    return true;
+}
+ID3D12Resource* FilterChain::capture(ID3D12GraphicsCommandList* list, uint32_t commandSlot) {
+    auto& p = *p_;
+    if (!ready() || !p.captured || !p.frame) return nullptr;
+    auto& f = *p.active;
+    auto b = transition(p.captured.Get(), D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_RENDER_TARGET);
+    list->ResourceBarrier(1, &b);
+    const auto rtv = p.captureRtv->GetCPUDescriptorHandleForHeapStart();
+    list->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
+    setArea(list, 0, 0, float(p.captureWidth), float(p.captureHeight), p.captureWidth, p.captureHeight);
+    ID3D12DescriptorHeap* heaps[] = {p.srvs.Get()};
+    list->SetDescriptorHeaps(1, heaps);
+    list->SetGraphicsRootSignature(f.inputRoot.Get()); list->SetPipelineState(f.outputPipeline.Get());
+    p.convert(list, commandSlot * p.perSlot() + 4, p.targets.back().texture[f.feedback.back() ? unsigned((p.frame - 1) & 1) : 0].Get(), f.passes.back().format,
+              p.extent.viewWidth, p.extent.viewHeight, float(p.captureWidth), float(p.captureHeight), p.hdrMode == 2 ? 5 : p.hdrMode ? 6 : 0);
+    std::swap(b.Transition.StateBefore, b.Transition.StateAfter);
+    list->ResourceBarrier(1, &b);
+    return p.captured.Get();
 }
 
 void FilterChain::shutdown() {
     auto& p = *p_;
     p.stopWorker();
     p.clearSized(); p.active.reset(); p.clearRequested = false;
-    p.selection = {}; p.device.Reset(); p.format = DXGI_FORMAT_UNKNOWN; p.state = FilterState::Off;
+    p.selection = {}; p.device.Reset(); p.format = DXGI_FORMAT_UNKNOWN; p.hdrMode = 0; p.state = FilterState::Off;
 }
 }

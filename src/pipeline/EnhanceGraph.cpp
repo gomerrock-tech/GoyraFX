@@ -4887,6 +4887,8 @@ bool EnhanceGraph::process(const AVFrame* frame, double ptsMs, bool reset, Frame
         tracker_.transition(list,srcRgba_.Get(),D3D12_RESOURCE_STATE_COPY_DEST);
         list->CopyResource(srcRgba_.Get(),colorScratch_[0].Get());
     }
+    // Capture card correction, before anything reads the source picture.
+    if(!desc_.hdrWorking()&&!desc_.stillImage)captureFix_.run(context_.device(),stager_,list,tracker_,srcRgba_.Get(),srcW_,srcH_);
     tracker_.transition(list, srcRgba_.Get(), D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
     if(gpuRgb)tracker_.transition(list,hardwareSurface->texture,D3D12_RESOURCE_STATE_COMMON);
     if (nv12Texture != nullptr) {
@@ -7499,6 +7501,7 @@ void EnhanceGraph::shutdown()
     sourcePostPasses_.clear();preSrPasses_.clear();preNrPasses_.clear();tailPasses_.clear();
     for(auto& passes:interNrPasses_)passes.clear();
     videoDenoisePass_={};videoDenoiseOutput_.Reset();videoDenoiseInput_=nullptr;
+    captureFix_.close();
     for(auto& pass:antiAliasPasses_)pass.reset();
     antiAliasOutputs_={};
     dlaa_={};antiAliasNotice_.clear();frameFlowValid_=false;

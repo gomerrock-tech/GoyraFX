@@ -551,7 +551,8 @@ bool VirtualCamera::needsFrame()const{return state_->armed.load()&&state_->width
 // Keep blocking VideoPresenter::prepareAhead() whenever armed so record() runs at
 // actual Present time instead of early before the flip (#526).
 bool VirtualCamera::blocksPrepareAhead()const{return state_->armed.load();}
-bool VirtualCamera::record(ID3D12GraphicsCommandList* list,const Frame& frame){
+bool VirtualCamera::record(ID3D12GraphicsCommandList* list,const Frame& input){
+    Frame frame=input;if(frame.filtered)frame.texture=frame.filtered;
     auto& s=*state_;if(!s.armed.load()||!list||!frame.texture||s.pending)return false;
     const unsigned targetW=std::max(frame.width,frame.preferredWidth),targetH=std::max(frame.height,frame.preferredHeight);
     const bool wantOverlays=s.includeOverlays.load(std::memory_order_acquire);

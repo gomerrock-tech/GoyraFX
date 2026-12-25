@@ -10,6 +10,7 @@
 #include "veyra/ngx/AnrProvider.h"
 #include "veyra/gfx/AmfFrcBackend.h"
 #include "veyra/gfx/LsfgBackend.h"
+#include "veyra/gfx/NetScaler.h"
 #include "veyra/gfx/RifeDmlBackend.h"
 #include "veyra/pipeline/VfgAmdDmlBackend.h"
 #include "veyra/ui/UpdateChecker.h"
@@ -408,6 +409,11 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
         {"fullscreenFrameStatsCorner", {0, 3}},
         // ShaderGlass filter: input lines, 0 automatic, 1 all.
         {"filterLines", {0, 2160}},
+        // Capture card correction, magnifier (zoom x10, size in % of the height) and crosshair.
+        {"capChroma", {0, 2}}, {"capDeband", {0, 3}},
+        {"lensZoom", {15, 60}}, {"lensSize", {15, 60}},
+        {"aimShape", {0, 4}}, {"aimColour", {0, 5}}, {"aimSize", {2, 40}}, {"aimThickness", {1, 8}}, {"aimGap", {0, 20}},
+        {"aimOpacity", {20, 100}}, {"aimX", {-300, 300}}, {"aimY", {-300, 300}},
         // Instant replay (#103): seconds the buffer keeps.
         {"replaySeconds", {15, 600}},
         {"vfgFlowResolution", {540, 1080}},
@@ -422,7 +428,8 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
                                    "sourcePresetMemory", "playlistPinned", "fgBorderGuard", "fgAntiFlicker", "amdFlowPyramid", "amdFlowObject",
                                    "vfgPerfOptimized", "fsr4Win10Unlock", "autoWindowsHdr", "proMetersCollapsed",
                                    // Node canvas: left-drag pan for a keyboard or trackpad with no middle button.
-                                   "nodeHandPan", "nrStudioPinned", "recordPsychoAq"};
+                                   "nodeHandPan", "nrStudioPinned", "recordPsychoAq",
+                                   "filterInRecordings", "capDeblock", "lensOn", "lensRound", "aimOn", "aimOutline"};
     QVariant stored;
     if (ranges.contains(key)) {
         bool ok = false; const int n = value.toInt(&ok);
@@ -453,6 +460,10 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
         const QString dir = value.toString();
         if (!dir.isEmpty() && !QFileInfo(dir).isDir()) { emit notice(tr("录制目录不存在：%1").arg(dir), true); return false; }
         stored = dir;
+    } else if (key == QLatin1String("netScaler")) {
+        const QString id = value.toString();
+        if (!id.isEmpty() && !gfx::NetScaler::known(id.toStdString())) return false;
+        stored = id;
     } else if (key == QLatin1String("filterId")) {
         const QString id = value.toString();
         if (id.size() > 256) return false;
@@ -678,9 +689,12 @@ void QmlPlayerBridge::applyPreference(const QString& key) {
         const auto corner=impl_->prefs.value(QStringLiteral("fullscreenFrameStatsCorner"),1).toInt();
         impl_->engine.setFullscreenFrameStats(impl_->prefBool("fullscreenFrameStats",false)?std::clamp(corner,0,3):-1);
     }
-    if(key==QLatin1String("filterId")||key==QLatin1String("filterLines"))
-        impl_->engine.setPictureFilter({impl_->prefString("filterId").toStdString(),
-            uint32_t(std::max(0,impl_->prefs.value(QStringLiteral("filterLines"),0).toInt()))});
+    if(key==QLatin1String("filterId")||key==QLatin1String("filterLines"))applyPictureFilter();
+    if(key==QLatin1String("netScaler")||key==QLatin1String("filterInRecordings")||key.startsWith(QLatin1String("lens"))||key.startsWith(QLatin1String("aim")))
+        applyPictureExtras();
+    if(key==QLatin1String("capChroma")||key==QLatin1String("capDeband")||key==QLatin1String("capDeblock"))
+        engine::EngineController::setCaptureFix(unsigned(impl_->prefs.value(QStringLiteral("capChroma"),0).toInt()),
+            unsigned(impl_->prefs.value(QStringLiteral("capDeband"),0).toInt()),impl_->prefBool("capDeblock",false));
     if(key==QLatin1String("captureShowAllFrameRates"))emit captureChanged();
     else if (key == QLatin1String("magewellLowLatency")) source::magewell::setLowLatencyPreference(impl_->prefBool("magewellLowLatency", false));
     else if (key == QLatin1String("blackmagicNativeCapture")) { if(impl_->captureListed)refreshCaptureDevices();emit captureChanged(); }
@@ -840,7 +854,7 @@ const QVariantMap& shortcutDefaults() {
         {"seekBack", "Left"}, {"seekForward", "Right"},
         {"volumeUp", "Up"}, {"volumeDown", "Down"}, {"mute", "M"},
         {"prevTrack", "PgUp"}, {"nextTrack", "PgDown"},
-        {"rotateVideo", "Ctrl+R"},
+        {"rotateVideo", "Ctrl+R"}, {"magnifier", "F5"}, {"crosshair", "Shift+F5"},
         {"subtitleToggle", "B"}, {"subtitleDelayBack", "Z"}, {"subtitleDelayForward", "X"},
         {"subtitleCyclePrimary", "T"}, {"subtitleCycleSecondary", "Y"},
         {"openFile", "Ctrl+O"}, {"openUrl", "Ctrl+U"}, {"exportPage", "Ctrl+E"},

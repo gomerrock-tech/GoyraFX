@@ -704,6 +704,7 @@ void EngineController::stop(){
 }
 void EngineController::pause(bool p){paused_=p;idleWake_.notify();std::lock_guard lock(mutex_);if(snapshot_.running)snapshot_.transport=p?TransportState::Paused:TransportState::Playing;}
 void EngineController::setVolume(float gain,bool mute){if(!std::isfinite(gain))return;volume_=sink::clampAudioGain(gain);muted_=mute;}
+void EngineController::setCaptureFix(unsigned chroma,unsigned deband,bool deblock){pipeline::CaptureFixPass::configure({chroma,deband,deblock});}
 void EngineController::setCaptureAudioMonitoring(bool enabled){
     if(captureAudioMonitoring_.exchange(enabled)!=enabled)
         log::info("capture-audio-monitor",std::format("enabled={} recordingBeforeGain=1 inputUnchanged=1",enabled));
@@ -2658,8 +2659,9 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                 PresentationSettings requested;uint64_t revision;
                 {std::lock_guard lock(mutex_);requested=presentation_;revision=presentationRevision_;}
                 presenter->setFullscreenFrameStats(requested.fullscreen&&!isImage?fullscreenFrameStatsCorner_.load():-1);
-                {std::lock_guard lock(filterMutex_);presenter->setFilter(filterSelection_);}
-                filterState_=presenter->filterState();
+                {std::lock_guard lock(filterMutex_);presenter->setFilter(filterSelection_);
+                 presenter->setPictureExtras(pictureExtras_.network,pictureExtras_.tools,pictureExtras_.filterInRecordings);}
+                filterState_=presenter->filterState();networkState_=presenter->networkState();
                 // Poll completed display/VRR queries before comparing policy.
                 // It must not make synchronous driver calls on the GPU owner.
                 const double refreshHz=presenter->displayRefreshHz();
