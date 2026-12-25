@@ -109,7 +109,7 @@ bool createPresentationPasses(gfx::D3D12DeviceContext& ctx,pipeline::EnhanceGrap
     // The output pool contains both parities of every generated subframe.
     // Comparison references follow it, including VFG through 8X.
     if(!pipeline::loadShaderBytes("PresentBlit_vs.dxil",vs)||!pipeline::loadShaderBytes("PresentBlit_ps.dxil",ps)||
-       !opening.blit.create(ctx.device(),vs,ps,pipeline::kOutputPoolSlots+8+kPresentationSlots,graph.outputFormat(),20,true))return false;
+       !opening.blit.create(ctx.device(),vs,ps,pipeline::kOutputPoolSlots+8+VideoPresenter::kPresentationSlots,graph.outputFormat(),20,true))return false;
     if(!xess)return true;
     std::vector<uint8_t> cs;
     auto& motion=opening.motion;

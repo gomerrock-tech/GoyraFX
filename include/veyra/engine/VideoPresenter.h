@@ -30,6 +30,7 @@ namespace veyra::sink { struct RgbaImage; }
 namespace veyra::engine {
 class VideoPresenter {
 public:
+    static constexpr unsigned kPresentationSlots=3;
     // Live recording hook; the object must outlive every present() call.
     void setCapture(PresentCapture* capture){capture_=capture;}
     // Shared refresh/VRR states (the engine's); must outlive the presenter.
@@ -384,7 +385,6 @@ private:
     ID3D12CommandQueue* orderedPreblitQueue_=nullptr;
     uint64_t preblitPrepared_=0,preblitFlips_=0,preblitDiscards_=0;
     bool windowInMotion()const;
-    static constexpr unsigned kPresentationSlots=3;
     gfx::FilterSelection filterSelection_;
     gfx::FilterChain filter_;
     bool filterBlocked_=false;

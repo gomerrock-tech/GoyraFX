@@ -207,13 +207,13 @@ Step 'Descargando cabeceras de DirectML y ONNX Runtime'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $ortDml = "$Root\ort-dml"
 $nupkgs = @(
-    @{ Dir = 'ort'; Prefix = 'build/native/include/'; Sha = '57e9f11b73437bef7a309496135d4c1f96b1a8e9ddba60013fa27bfc1d788681'
+    @{ Dir = 'ort'; Prefix = @('build/native/include/', 'runtimes/win-x64/native/onnxruntime.dll', 'LICENSE', 'ThirdPartyNotices.txt'); Sha = '57e9f11b73437bef7a309496135d4c1f96b1a8e9ddba60013fa27bfc1d788681'
        Url = 'https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime.directml/1.24.4/microsoft.ml.onnxruntime.directml.1.24.4.nupkg' },
-    @{ Dir = 'dml'; Prefix = 'include/'; Sha = '4e7cb7ddce8cf837a7a75dc029209b520ca0101470fcdf275c1f49736a3615b9'
+    @{ Dir = 'dml'; Prefix = @('include/', 'bin/x64-win/DirectML.dll', 'LICENSE'); Sha = '4e7cb7ddce8cf837a7a75dc029209b520ca0101470fcdf275c1f49736a3615b9'
        Url = 'https://api.nuget.org/v3-flatcontainer/microsoft.ai.directml/1.15.4/microsoft.ai.directml.1.15.4.nupkg' }
 )
 foreach ($n in $nupkgs) {
-    if (Test-Path "$ortDml\$($n.Dir)\ok.txt") { continue }
+    if (Test-Path "$ortDml\$($n.Dir)\ok2.txt") { continue }
     New-Item -ItemType Directory -Force "$ortDml\$($n.Dir)" | Out-Null
     $pkg = "$ortDml\$($n.Dir).nupkg"
     Run { curl.exe -sSL --fail --retry 3 -o $pkg $n.Url } "Descargar $($n.Url)"
@@ -221,14 +221,15 @@ foreach ($n in $nupkgs) {
     $z = [IO.Compression.ZipFile]::OpenRead($pkg)
     try {
         foreach ($e in $z.Entries) {
-            if (-not $e.Name -or -not $e.FullName.StartsWith($n.Prefix) -or $e.FullName.Contains('..')) { continue }
+            $full = $e.FullName
+            if (-not $e.Name -or $full.Contains('..') -or -not ($n.Prefix | Where-Object { $full.StartsWith($_) })) { continue }
             $dst = "$ortDml\$($n.Dir)\$($e.FullName -replace '/', '\')"
             New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
             [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $dst, $true)
         }
     } finally { $z.Dispose() }
     Remove-Item $pkg
-    Set-Content "$ortDml\$($n.Dir)\ok.txt" 'ok'
+    Set-Content "$ortDml\$($n.Dir)\ok2.txt" 'ok'
 }
 
 Step 'Configurando GoyraFX'
@@ -306,6 +307,14 @@ if (-not (Test-Path $sgBin) -or (Get-FileHash $sgBin).Hash -ne $sgSha) {
 New-Item -ItemType Directory -Force "$stage\filters" | Out-Null
 Copy-Item $sgBin "$stage\filters\shaderglass.bin"
 Copy-Item "$src\assets\filters\capturafx.bin" "$stage\filters\capturafx.bin"
+# Generacion de fotogramas de CapturaFX: su red, ONNX Runtime (MIT) y DirectML (redistribuible de Microsoft).
+New-Item -ItemType Directory -Force "$stage\runtime\cfxfg", "$stage\runtime\rife" | Out-Null
+Copy-Item "$src\assets\models\cfxfg.onnx" "$stage\runtime\cfxfg\cfxfg.onnx"
+Copy-Item "$ortDml\ort\runtimes\win-x64\native\onnxruntime.dll", "$ortDml\dml\bin\x64-win\DirectML.dll" "$stage\runtime\rife"
+foreach ($d in 'ort', 'dml') {
+    New-Item -ItemType Directory -Force "$stage\licenses\$d" | Out-Null
+    Get-ChildItem "$ortDml\$d" -File -Include 'LICENSE*', 'ThirdPartyNotices.txt' -Recurse | Copy-Item -Destination "$stage\licenses\$d"
+}
 Copy-Item "$inst\share\ffmpeg\copyright" "$stage\licenses\FFMPEG-COPYRIGHT.txt"
 Copy-Item "$inst\share\dav1d\copyright" "$stage\licenses\DAV1D-COPYRIGHT.txt"
 Copy-Item "$inst\share\openssl\copyright" "$stage\licenses\OPENSSL-COPYRIGHT.txt"

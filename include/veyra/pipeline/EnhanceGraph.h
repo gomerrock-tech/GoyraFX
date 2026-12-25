@@ -67,7 +67,7 @@ class Fsr4SrBackend;
 class AmfVideoSrBackend;
 class FsrFgPresenter;
 class AmfFrcBackend;
-class RifeDmlBackend;
+class OnnxFgBackend;
 class LsfgBackend;
 }
 
@@ -938,7 +938,9 @@ public:
     bool fsrActive() const;
     bool amfFrcEnabled() const { return desc_.enableFg && !desc_.noFeatures && !desc_.stillImage && desc_.frameGenerationBackend==engine::FrameGenerationBackend::AmdFrc; }
     bool amfFrcActive() const;
-    bool rifeEnabled() const { return desc_.enableFg && !desc_.noFeatures && !desc_.stillImage && desc_.frameGenerationBackend==engine::FrameGenerationBackend::Rife; }
+    bool rifeEnabled() const { return desc_.enableFg && !desc_.noFeatures && !desc_.stillImage && (desc_.frameGenerationBackend==engine::FrameGenerationBackend::Rife||cfxfgSelected()); }
+    // CapturaFX Frame Generation runs through the same path as RIFE.
+    bool cfxfgSelected() const { return desc_.frameGenerationBackend==engine::FrameGenerationBackend::Cfxfg; }
     bool rifeActive() const;
     bool lsfgEnabled() const { return desc_.enableFg && !desc_.noFeatures && !desc_.stillImage && desc_.frameGenerationBackend==engine::FrameGenerationBackend::Lsfg; }
     bool lsfgActive() const;
@@ -1452,7 +1454,7 @@ private:
     std::unique_ptr<gfx::FsrFgPresenter> fsrFgBackend_;
     std::unique_ptr<gfx::AmfFrcBackend> amfFrc_;
     std::unique_ptr<gfx::LsfgBackend> lsfg_;
-    std::unique_ptr<gfx::RifeDmlBackend> rife_;
+    std::unique_ptr<gfx::OnnxFgBackend> rife_;   // RIFE or CapturaFX Frame Generation
     std::unique_ptr<HudLock> hudLock_;  // Live HUD Lock (from PushFPS)
     bool initHudLock();
     std::unique_ptr<SubtitleHold> subtitleHold_;

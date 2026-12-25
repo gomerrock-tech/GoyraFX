@@ -149,7 +149,7 @@ PlayerUiFacade::Frame PlayerUiFacade::poll() {
     const bool recoveredGraphFg=snapshot.rejectedRevision>=pendingFgRevision_&&
         snapshot.desired.revision==snapshot.rejectedRevision&&
         (requestedFgBackend_==veyra::engine::FrameGenerationBackend::Vfg||requestedFgBackend_==veyra::engine::FrameGenerationBackend::AmdVfg||requestedFgBackend_==veyra::engine::FrameGenerationBackend::Anr||
-         requestedFgBackend_==veyra::engine::FrameGenerationBackend::AmdFrc||requestedFgBackend_==veyra::engine::FrameGenerationBackend::Rife||requestedFgBackend_==veyra::engine::FrameGenerationBackend::Lsfg)&&
+         requestedFgBackend_==veyra::engine::FrameGenerationBackend::AmdFrc||requestedFgBackend_==veyra::engine::FrameGenerationBackend::Rife||requestedFgBackend_==veyra::engine::FrameGenerationBackend::Lsfg||requestedFgBackend_==veyra::engine::FrameGenerationBackend::Cfxfg)&&
         snapshot.desired.frameGenerationBackend==requestedFgBackend_&&
         snapshot.desired.vfgQuality==requestedVfgQuality_&&
         snapshot.desired.amdVfgFlowResolution==requestedAmdVfgFlowResolution_&&

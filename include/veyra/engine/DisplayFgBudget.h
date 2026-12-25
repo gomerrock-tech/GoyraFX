@@ -31,6 +31,7 @@ inline constexpr double kDisplayFgFillRatio=0.97;
 constexpr bool displayFgMultiplierSelectable(FrameGenerationBackend backend,unsigned multiplier){
     switch(backend){
     case FrameGenerationBackend::Dlss: return multiplier==2||multiplier==3||multiplier==4||multiplier==6;
+    case FrameGenerationBackend::Cfxfg:
     case FrameGenerationBackend::XeSS: return multiplier>=2&&multiplier<=4;
     case FrameGenerationBackend::Lsfg:
     case FrameGenerationBackend::Anr: return multiplier>=2&&multiplier<=6;

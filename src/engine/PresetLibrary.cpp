@@ -1256,10 +1256,10 @@ std::string PresetLibrary::encodeEntries(const std::vector<PresetEntry>& entries
     });
     const bool amdVfg=std::any_of(entries_.begin(),entries_.end(),[](const auto& e){
         const auto usesAmdVfg=[](const auto& config) {
-            return config.fgBackend == FrameGenerationBackend::AmdVfg || config.fgBackend == FrameGenerationBackend::Lsfg ||
+            return config.fgBackend == FrameGenerationBackend::AmdVfg || config.fgBackend == FrameGenerationBackend::Lsfg || config.fgBackend == FrameGenerationBackend::Cfxfg ||
                 config.amdVfgFlowResolution != kDefaultVfgFlowResolution;
         };
-        return e.fg.backend==FrameGenerationBackend::AmdVfg||e.fg.backend==FrameGenerationBackend::Lsfg||(e.globals&&usesAmdVfg(*e.globals))||
+        return e.fg.backend==FrameGenerationBackend::AmdVfg||e.fg.backend==FrameGenerationBackend::Lsfg||e.fg.backend==FrameGenerationBackend::Cfxfg||(e.globals&&usesAmdVfg(*e.globals))||
             (e.nodeConfiguration&&(usesAmdVfg(*e.nodeConfiguration)||(e.nodeConfiguration->editor&&
                 e.nodeConfiguration->editor->globals&&usesAmdVfg(*e.nodeConfiguration->editor->globals))));
     });
@@ -1660,7 +1660,7 @@ std::string ChainSessionStore::encode(const ChainSession& session, bool forceNrE
     const bool smart=std::any_of(session.configurations.begin(),session.configurations.end(),configurationHasSmartSr);
     const bool fsrSrVer=std::any_of(session.configurations.begin(),session.configurations.end(),configurationHasFsrSrVersion);
     const auto usesAmdVfg=[](const auto& g) {
-        return g.fgBackend == FrameGenerationBackend::AmdVfg || g.fgBackend == FrameGenerationBackend::Lsfg ||
+        return g.fgBackend == FrameGenerationBackend::AmdVfg || g.fgBackend == FrameGenerationBackend::Lsfg || g.fgBackend == FrameGenerationBackend::Cfxfg ||
             g.amdVfgFlowResolution != kDefaultVfgFlowResolution;
     };
     const bool amdVfg=std::any_of(session.configurations.begin(),session.configurations.end(),[&](const auto& c){

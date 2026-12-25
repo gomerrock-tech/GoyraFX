@@ -54,6 +54,7 @@
 #include "veyra/gfx/AmfFrcBackend.h"
 #include "veyra/gfx/LsfgBackend.h"
 #include "veyra/gfx/RifeDmlBackend.h"
+#include "veyra/gfx/CfxfgBackend.h"
 #include "veyra/pipeline/VfgAmdDmlBackend.h"
 #include "veyra/ngx/DlssNrParameters.h"
 #include "veyra/ngx/DlssNrRuntimeAdapter.h"
@@ -840,9 +841,9 @@ bool EnhanceGraph::initialize(const EnhanceGraphDesc& desc, const std::atomic<bo
         log::error("exclusion",error);return false;
     }
     if (desc.enableFg && !desc.noFeatures && !desc.stillImage && !desc.ngxCoreOnly &&
-        (desc.frameGenerationBackend == engine::FrameGenerationBackend::Rife || desc.frameGenerationBackend == engine::FrameGenerationBackend::Lsfg) && desc.hdrOutput) {
+        (desc.frameGenerationBackend == engine::FrameGenerationBackend::Rife || desc.frameGenerationBackend == engine::FrameGenerationBackend::Lsfg || desc.frameGenerationBackend == engine::FrameGenerationBackend::Cfxfg) && desc.hdrOutput) {
         failedBackend_ = engine::FailedBackend::Fg;
-        log::error("graph", "RIFE and LSFG require SDR output; graph rejected before resource allocation");
+        log::error("graph", "RIFE, CFXFG and LSFG require SDR output; graph rejected before resource allocation");
         return false;
     }
     if(desc.compatibilityPreflight&&!desc.compatibilityPreflight(desc,context_)){
@@ -984,7 +985,7 @@ bool EnhanceGraph::initialize(const EnhanceGraphDesc& desc, const std::atomic<bo
     fgEnabled_ = desc.enableFg && !desc.noFeatures && !desc.stillImage &&
         desc.frameGenerationBackend != engine::FrameGenerationBackend::XeSS &&
         (!desc.noNgx || engine::fsrFrameGeneration(desc.frameGenerationBackend)||desc.frameGenerationBackend==engine::FrameGenerationBackend::Vfg||desc.frameGenerationBackend==engine::FrameGenerationBackend::Anr||
-         desc.frameGenerationBackend==engine::FrameGenerationBackend::AmdFrc||desc.frameGenerationBackend==engine::FrameGenerationBackend::Rife||desc.frameGenerationBackend==engine::FrameGenerationBackend::Lsfg||desc.frameGenerationBackend==engine::FrameGenerationBackend::AmdVfg);
+         desc.frameGenerationBackend==engine::FrameGenerationBackend::AmdFrc||desc.frameGenerationBackend==engine::FrameGenerationBackend::Rife||desc.frameGenerationBackend==engine::FrameGenerationBackend::Lsfg||desc.frameGenerationBackend==engine::FrameGenerationBackend::Cfxfg||desc.frameGenerationBackend==engine::FrameGenerationBackend::AmdVfg);
     nvofStandalone_ = desc.enableNvofStandalone && !desc.noFeatures;
     wchar_t refine[4]{};
     const bool refineDisabled=GetEnvironmentVariableW(L"VEYRA_TEST_FLOW_REFINE",refine,4)&&refine[0]==L'0';
@@ -1128,7 +1129,7 @@ bool EnhanceGraph::initialize(const EnhanceGraphDesc& desc, const std::atomic<bo
     // Video denoise: one RGBA16F output at the source extent (createVideoDenoise).
     const uint64_t videoDenoiseBytes=desc_.videoDenoiseEnabled?uint64_t(srcW_)*srcH_*8u:0;
     const uint64_t rifeBytes=fgEnabled_&&rifeEnabled()&&!desc_.ngxCoreOnly?
-        gfx::RifeDmlBackend::estimatedVramBytes(workW_,workH_,desc_.fgMultiplier):0;
+        cfxfgSelected()?gfx::CfxfgBackend::estimatedVramBytes(workW_,workH_):gfx::RifeDmlBackend::estimatedVramBytes(workW_,workH_,desc_.fgMultiplier):0;
     const uint64_t lsfgBytes=fgEnabled_&&lsfgEnabled()&&!desc_.ngxCoreOnly?gfx::LsfgBackend::estimatedVramBytes(workW_,workH_):0;
     const uint64_t borderGuardBytes=(fgEnabled_&&!presentSinkFg()&&desc_.fgBorderGuard&&!desc_.stillImage&&!desc_.noFeatures)?
         BorderGuard::estimatedVramBytes(workW_,workH_,outputFormat(),nvofW_,nvofH_):0;
@@ -1469,7 +1470,7 @@ bool EnhanceGraph::createResources()
         // DLSS compatibility binds ten full-sized resources even at 2X.
         // VFG/RIFE own only the selected multiplier's outputs; FSR/AMF FRC own one pair.
         const unsigned usedCount=(fsrEnabled()||desc_.frameGenerationBackend==engine::FrameGenerationBackend::AmdFrc)?2u:
-            (desc_.frameGenerationBackend==engine::FrameGenerationBackend::Vfg||desc_.frameGenerationBackend==engine::FrameGenerationBackend::AmdVfg||desc_.frameGenerationBackend==engine::FrameGenerationBackend::Rife||desc_.frameGenerationBackend==engine::FrameGenerationBackend::Lsfg)?2u*(desc_.fgMultiplier-1u):10u;
+            (desc_.frameGenerationBackend==engine::FrameGenerationBackend::Vfg||desc_.frameGenerationBackend==engine::FrameGenerationBackend::AmdVfg||desc_.frameGenerationBackend==engine::FrameGenerationBackend::Rife||desc_.frameGenerationBackend==engine::FrameGenerationBackend::Lsfg||desc_.frameGenerationBackend==engine::FrameGenerationBackend::Cfxfg)?2u*(desc_.fgMultiplier-1u):10u;
         const bool used=fgEnabled_&&i<usedCount;
         genFrame_[i]=makeTexture(context_.device(),used?workW_:1,used?workH_:1,outputFormat(),true);
         if(!genFrame_[i])return false;
@@ -2467,7 +2468,7 @@ bool EnhanceGraph::initRife()
 {
     if(!fgEnabled_||!rifeEnabled())return true;
     failedBackend_=engine::FailedBackend::Fg;
-    rife_=std::make_unique<gfx::RifeDmlBackend>();
+    if(cfxfgSelected())rife_=std::make_unique<gfx::CfxfgBackend>();else rife_=std::make_unique<gfx::RifeDmlBackend>();
     if(!rife_->initialize(context_.device(),ring_->queue(),workW_,workH_,outputFormat(),desc_.fgMultiplier))return false;
     fgCapsAvailable_=true;fgMultiFrameMax_=int(desc_.fgMultiplier)-1;
     failedBackend_=engine::FailedBackend::None;

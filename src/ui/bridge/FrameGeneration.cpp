@@ -17,6 +17,7 @@ QString QmlPlayerBridge::fgBackendName() const {
     case engine::FrameGenerationBackend::AmdFrc:return QStringLiteral("amdfrc");
     case engine::FrameGenerationBackend::Rife:return QStringLiteral("rife");
     case engine::FrameGenerationBackend::Lsfg:return QStringLiteral("lsfg");
+    case engine::FrameGenerationBackend::Cfxfg:return QStringLiteral("cfxfg");
     }
     return {};
 }
@@ -25,6 +26,7 @@ QVariantList QmlPlayerBridge::fgBackendChoices() const {
         QVariantMap{{"id","vfg"},{"label",tr("VFG（推荐 · 画质最佳）")},{"gold",true}},
         QVariantMap{{"id","dlss"},{"label",tr("DLSS 帧生成")}},
         QVariantMap{{"id","lsfg"},{"label",QStringLiteral("LSFG 3 (Lossless Scaling · 2X–6X)")}},
+        QVariantMap{{"id","cfxfg"},{"label",QStringLiteral("CapturaFX Frame Generation (2X–4X)")}},
         QVariantMap{{"id","fsr4"},{"label",tr("FSR 4 ML（RX 9000）")}},
         QVariantMap{{"id","fsr3"},{"label",tr("FSR 3.1（通用 · 2X）")}},
         QVariantMap{{"id","xess"},{"label",tr("Intel XeSS（实验）")}},
@@ -65,6 +67,7 @@ QString QmlPlayerBridge::fgProviderText() const {
     }
     if(engine::fsrFrameGeneration(s.applied.frameGenerationBackend)&&s.applied.multiplier>1&&!s.fsrProviderVersion.empty())
         return tr("实际运行：FSR %1 · 2X").arg(QString::fromStdString(s.fsrProviderVersion));
+    if(fgBackendName()==QLatin1String("cfxfg"))return QStringLiteral("La red de CapturaFX (2X a 4X, solo SDR). Va bien con movimiento suave; si la cámara gira rápido, usa VFG o LSFG.");
     if(fgBackendName()==QLatin1String("lsfg"))return tr("使用您已安装的 Lossless Scaling 的 LSFG 3 补帧（2X～6X），仅支持 SDR");
     if(fgBackendName()==QLatin1String("rife"))return tr("通用 AI 视频补帧（2X / 3X），任意 DX12 显卡可用，画面干净但显卡开销和延迟略高");
     if(fgBackendName()==QLatin1String("amdfrc"))return tr("AMD 驱动自带低开销 2X 视频补帧，适合轻负载流畅播放");
@@ -99,7 +102,7 @@ void QmlPlayerBridge::setFgBackendName(const QString& rawValue) {
     // Transparently alias legacy "amdvfg" callers to unified "vfg".
     const bool legacyAmdAlias = rawValue == QLatin1String("amdvfg");
     const QString value = legacyAmdAlias ? QStringLiteral("vfg") : rawValue;
-    if(value!=QLatin1String("anr")&&value!=QLatin1String("dlss")&&value!=QLatin1String("xess")&&value!=QLatin1String("fsr3")&&value!=QLatin1String("fsr4")&&value!=QLatin1String("vfg")&&value!=QLatin1String("amdfrc")&&value!=QLatin1String("rife")&&value!=QLatin1String("lsfg")){emit notice(tr("未知补帧后端"),true);return;}
+    if(value!=QLatin1String("anr")&&value!=QLatin1String("dlss")&&value!=QLatin1String("xess")&&value!=QLatin1String("fsr3")&&value!=QLatin1String("fsr4")&&value!=QLatin1String("vfg")&&value!=QLatin1String("amdfrc")&&value!=QLatin1String("rife")&&value!=QLatin1String("lsfg")&&value!=QLatin1String("cfxfg")){emit notice(tr("未知补帧后端"),true);return;}
     const auto availability = effectCapabilities().value(value).toMap();
     if (availability.value("downloadable").toBool()) {
         if (value == QLatin1String("rife")) downloadRife();
@@ -115,6 +118,7 @@ void QmlPlayerBridge::setFgBackendName(const QString& rawValue) {
                     : value == QLatin1String("vfg") ? engine::FrameGenerationBackend::Vfg
                     : value == QLatin1String("amdfrc") ? engine::FrameGenerationBackend::AmdFrc
                     : value == QLatin1String("lsfg") ? engine::FrameGenerationBackend::Lsfg
+                    : value == QLatin1String("cfxfg") ? engine::FrameGenerationBackend::Cfxfg
                     : value == QLatin1String("rife") ? engine::FrameGenerationBackend::Rife
                     : engine::FrameGenerationBackend::Dlss;
     if (s.frameGenerationBackend == want && !(want == engine::FrameGenerationBackend::Vfg && legacyAmdAlias && !s.vfgPerfOptimized)) return;
@@ -139,7 +143,7 @@ void QmlPlayerBridge::setFgBackendName(const QString& rawValue) {
     auto& chain = impl_->chain;
     const auto beforeMultiplier = chain.fgMultiplier;
     const int cap = want == engine::FrameGenerationBackend::XeSS ? xessCeiling(impl_->snapshot)
-                  : engine::twoXFrameGeneration(want) ? 2 : want==engine::FrameGenerationBackend::Rife ? 3 : (want==engine::FrameGenerationBackend::Vfg||want==engine::FrameGenerationBackend::AmdVfg)?8:6;
+                  : engine::twoXFrameGeneration(want) ? 2 : want==engine::FrameGenerationBackend::Rife ? 3 : want==engine::FrameGenerationBackend::Cfxfg ? 4 : (want==engine::FrameGenerationBackend::Vfg||want==engine::FrameGenerationBackend::AmdVfg)?8:6;
     chain.fgMultiplier=normalizeFgMultiplier(chain.fgMultiplier,want,uint32_t(cap));
     const bool clamped = chain.fgMultiplier != beforeMultiplier;
     if(!impl_->commit(s)){
@@ -164,6 +168,7 @@ int QmlPlayerBridge::fgMaxMultiplier() const {
     if(engine::twoXFrameGeneration(settings().frameGenerationBackend))return 2;
     if(settings().frameGenerationBackend==engine::FrameGenerationBackend::Rife)return 3;
     if(settings().frameGenerationBackend==engine::FrameGenerationBackend::Lsfg)return 6;
+    if(settings().frameGenerationBackend==engine::FrameGenerationBackend::Cfxfg)return 4;
     if (settings().frameGenerationBackend == engine::FrameGenerationBackend::XeSS)
         return xessCeiling(s);
     if (s.fgCapabilityKnown && s.fgMultiFrameMax > 0) return std::clamp(s.fgMultiFrameMax + 1, 2, 6);

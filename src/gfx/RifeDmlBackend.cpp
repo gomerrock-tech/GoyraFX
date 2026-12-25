@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "veyra/gfx/RifeDmlBackend.h"
+#include "OrtDml.h"
 
 #include "veyra/Log.h"
 #include "veyra/RuntimePaths.h"
@@ -91,6 +92,7 @@ uint64_t workingSetBytes(uint32_t width, uint32_t height, unsigned multiplier, b
 }
 }
 
+bool ortDmlInstalled() { return !findOrtDll().empty() && !findDirectMlDll().empty(); }
 std::filesystem::path RifeDmlBackend::downloadRoot() { return manualUserDirectory(); }
 std::filesystem::path RifeDmlBackend::runtimeDirectory() {
     const auto ort = findOrtDll();
@@ -171,6 +173,11 @@ std::optional<bool> modelHasJoinedInput(const std::filesystem::path& modelPath) 
     return std::nullopt;
 #endif
 }
+}
+
+OrtDmlRuntime ortDmlRuntime() {
+    const auto r = runtime();
+    return {r.api, r.dml, r.env, r.createDevice, r.error};
 }
 
 struct RifeDmlBackend::Impl {

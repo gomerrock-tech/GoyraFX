@@ -1654,7 +1654,7 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                     else if(reduced.frameGenerationBackend==FrameGenerationBackend::Rife){
                         capabilityGeneratedFrames=graph->rifeActive()?graph->fgMultiFrameCountMax():0;
                     }
-                    else if(reduced.frameGenerationBackend==FrameGenerationBackend::Lsfg||reduced.frameGenerationBackend==FrameGenerationBackend::AmdVfg||reduced.frameGenerationBackend==FrameGenerationBackend::Vfg){
+                    else if(reduced.frameGenerationBackend==FrameGenerationBackend::Lsfg||reduced.frameGenerationBackend==FrameGenerationBackend::Cfxfg||reduced.frameGenerationBackend==FrameGenerationBackend::AmdVfg||reduced.frameGenerationBackend==FrameGenerationBackend::Vfg){
                         capabilityGeneratedFrames=graph->fgCreated()?graph->fgMultiFrameCountMax():0;
                     }
                 }
@@ -1700,6 +1700,8 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                         backendRecoveryWarning+=L"AMD FRC 未能启用（需要 AMD 显卡和驱动自带的 AMF 运行库），已关闭补帧；原因见日志";
                     else if(selected.settings.frameGenerationBackend==FrameGenerationBackend::Rife&&failure==FailedBackend::Fg)
                         backendRecoveryWarning+=L"RIFE 未能启用（需要 runtime/rife 运行组件和 SDR 输出），已关闭补帧；原因见日志";
+                    else if(selected.settings.frameGenerationBackend==FrameGenerationBackend::Cfxfg&&failure==FailedBackend::Fg)
+                        backendRecoveryWarning+=L"CapturaFX Frame Generation no se pudo iniciar y se ha apagado; el motivo está en el registro";
                     else if(selected.settings.frameGenerationBackend==FrameGenerationBackend::Lsfg&&failure==FailedBackend::Fg)
                         backendRecoveryWarning+=L"LSFG 未能启用（需要通过 Steam 安装 Lossless Scaling 和 SDR 输出），已关闭补帧；原因见日志";
                     else if(selected.settings.frameGenerationBackend==FrameGenerationBackend::Fsr4&&failure==FailedBackend::Fg)
@@ -5367,7 +5369,7 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                            (options.settings.frameGenerationBackend==FrameGenerationBackend::Rife||
                             options.settings.frameGenerationBackend==FrameGenerationBackend::Vfg||
                             options.settings.frameGenerationBackend==FrameGenerationBackend::AmdVfg||
-                            options.settings.frameGenerationBackend==FrameGenerationBackend::Lsfg||
+                            options.settings.frameGenerationBackend==FrameGenerationBackend::Lsfg||options.settings.frameGenerationBackend==FrameGenerationBackend::Cfxfg||
                             options.settings.frameGenerationBackend==FrameGenerationBackend::Dlss)){
                             std::optional<double> first=options.settings.frameGenerationBackend==FrameGenerationBackend::Rife?
                                 fgBudget.singleInterpolationCost(now):
@@ -5429,7 +5431,7 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                         }
                         bool seeded=false;
                         if(decision==pipeline::EnhanceGraph::FgDecision::Skip&&!admitted&&!dryRun&&!stretchedHold&&!held&&!warmingHistory&&!historyReset&&
-                           options.settings.frameGenerationBackend!=FrameGenerationBackend::Vfg&&options.settings.frameGenerationBackend!=FrameGenerationBackend::AmdVfg&&options.settings.frameGenerationBackend!=FrameGenerationBackend::Rife&&options.settings.frameGenerationBackend!=FrameGenerationBackend::Lsfg&&
+                           options.settings.frameGenerationBackend!=FrameGenerationBackend::Vfg&&options.settings.frameGenerationBackend!=FrameGenerationBackend::AmdVfg&&options.settings.frameGenerationBackend!=FrameGenerationBackend::Rife&&options.settings.frameGenerationBackend!=FrameGenerationBackend::Lsfg&&options.settings.frameGenerationBackend!=FrameGenerationBackend::Cfxfg&&
                            !legacyRejectionHold&&fgBudget.canAdmit(now,deadline,elapsed,presentP95,true,captureQueuedGpuMs)){
                             decision=pipeline::EnhanceGraph::FgDecision::Seed;seeded=true;
                         }

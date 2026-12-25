@@ -426,11 +426,11 @@ struct FilterChain::Impl {
     bool resize(const Extent& e, uint32_t commandSlots);
     void fillSizes(const Extent& e);
     // inputRoot and one of its pipelines bound; two descriptors from `at`.
-    void convert(ID3D12GraphicsCommandList* list, UINT at, ID3D12Resource* from, DXGI_FORMAT format, uint32_t fromWidth, uint32_t fromHeight,
+    void convert(ID3D12GraphicsCommandList* list, UINT at, ID3D12Resource* from, DXGI_FORMAT fromFormat, uint32_t fromWidth, uint32_t fromHeight,
                  float width, float height, int mode, float x = 0, float y = 0) {
         const auto cpu = srvs->GetCPUDescriptorHandleForHeapStart();
-        views.srv(from, format, {cpu.ptr + SIZE_T(at) * srvStep});
-        views.srv(mode >= 5 ? hdrPicture.Get() : nullptr, this->format, {cpu.ptr + SIZE_T(at + 1) * srvStep});
+        views.srv(from, fromFormat, {cpu.ptr + SIZE_T(at) * srvStep});
+        views.srv(mode >= 5 ? hdrPicture.Get() : nullptr, format, {cpu.ptr + SIZE_T(at + 1) * srvStep});
         struct { float sizes[4]; int mode; float white, peak, unused, corner[2]; } values{
             {float(fromWidth), float(fromHeight), width, height}, mode, 203.0f, 2000.0f, 0, {x, y}};
         list->SetGraphicsRoot32BitConstants(0, 10, &values, 0);

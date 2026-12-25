@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
+#include "veyra/gfx/OnnxFgBackend.h"
 #include <d3d12.h>
 #include <cstdint>
 #include <filesystem>
@@ -18,10 +19,10 @@ namespace veyra::gfx {
 // wait: ONNX Runtime only records and submits) and copyOutput() records the
 // conversion of its result into the owner's texture. Queue order alone orders
 // the three steps. 2X and 3X: subframe k of n is the frame at time k/n.
-class RifeDmlBackend {
+class RifeDmlBackend final : public OnnxFgBackend {
 public:
     RifeDmlBackend();
-    ~RifeDmlBackend();
+    ~RifeDmlBackend() override;
     RifeDmlBackend(const RifeDmlBackend&) = delete;
     RifeDmlBackend& operator=(const RifeDmlBackend&) = delete;
     // runtime\rife or downloaded components\rife holds the runtime DLLs and models (file checks only).
@@ -32,16 +33,16 @@ public:
     // Graph-owned FP32 tensors and the colour input copy for the chosen model.
     static uint64_t estimatedVramBytes(uint32_t width, uint32_t height, unsigned multiplier);
     // SDR colour only (R8G8B8A8_UNORM); multiplier 2 or 3.
-    bool initialize(ID3D12Device*, ID3D12CommandQueue*, uint32_t width, uint32_t height, DXGI_FORMAT, unsigned multiplier);
+    bool initialize(ID3D12Device*, ID3D12CommandQueue*, uint32_t width, uint32_t height, DXGI_FORMAT, unsigned multiplier) override;
     // `color` is in COPY_SOURCE; the list runs on the queue given to initialize().
-    bool capture(ID3D12GraphicsCommandList*, ID3D12Resource* color);
+    bool capture(ID3D12GraphicsCommandList*, ID3D12Resource* color) override;
     // After the list holding capture() was submitted: queues subframe `sub` of
     // `of` (time sub/of) between the previous and this frame. `of` is the
     // multiplier, or 2 for a pair the owner reduced to 2X. False on failure.
-    bool generate(unsigned sub, unsigned of);
+    bool generate(unsigned sub, unsigned of) override;
     // Records the conversion of that subframe into `output` (UNORDERED_ACCESS,
     // same format as initialize()).
-    bool copyOutput(ID3D12GraphicsCommandList*, ID3D12Resource* output, unsigned sub, unsigned of);
+    bool copyOutput(ID3D12GraphicsCommandList*, ID3D12Resource* output, unsigned sub, unsigned of) override;
     // Arbitrary fractional phase API for single-pass adaptive target-FPS
     // interpolation (PR #382): updates slot `slot` (< slotCount()) with any t in (0, 1),
     // then runs RIFE and unpacks that slot without reloading the model.
@@ -50,10 +51,10 @@ public:
     bool generateSlot(unsigned slot);
     bool copyOutputSlot(ID3D12GraphicsCommandList*, ID3D12Resource* output, unsigned slot);
     // Drops the previous frame: the next capture starts a new pair.
-    void reset();
+    void reset() override;
     // A previous frame exists, so generate() has a real pair.
-    bool hasPair() const;
-    bool ready() const;
+    bool hasPair() const override;
+    bool ready() const override;
     const std::string& modelName() const;
     void shutdown();
 private:

@@ -82,7 +82,7 @@ std::string PresetStore::serialize()const{
     });
     const bool amdVfg = fsrSrVer || path_ == amdVfgPath_ || std::any_of(entries_.begin(), entries_.end(), [](const auto& p) {
         return p.settings.frameGenerationBackend == FrameGenerationBackend::AmdVfg ||
-            p.settings.frameGenerationBackend == FrameGenerationBackend::Lsfg ||
+            p.settings.frameGenerationBackend == FrameGenerationBackend::Lsfg || p.settings.frameGenerationBackend == FrameGenerationBackend::Cfxfg ||
             p.settings.amdVfgFlowResolution != kDefaultVfgFlowResolution;
     });
     const bool nrEditing=amdVfg||std::any_of(entries_.begin(),entries_.end(),[](const auto& p){

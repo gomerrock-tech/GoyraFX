@@ -84,7 +84,7 @@ void PictureTools::draw(ID3D12Device* device, ID3D12GraphicsCommandList* list, u
         const int lens = std::max(16, int(std::clamp(s.lensSize, 0.05f, 1.0f) * (bottom - top))) | 1;
         const float zoom = std::max(1.0f, s.zoom);
         const int need = int(std::ceil(float(lens) / zoom)) + 8;
-        const int x0 = std::max(0, int(std::floor(cx - need * 0.5f))), y0 = std::max(0, int(std::floor(cy - need * 0.5f)));
+        const int x0 = std::max(0, int(std::floor(cx - float(need) * 0.5f))), y0 = std::max(0, int(std::floor(cy - float(need) * 0.5f)));
         const int x1 = std::min(int(targetWidth), x0 + need), y1 = std::min(int(targetHeight), y0 + need);
         auto& copy = p.copies[commandSlot];
         if (copy.side < uint32_t(need)) {   // this slot's previous list has finished
@@ -102,9 +102,9 @@ void PictureTools::draw(ID3D12Device* device, ID3D12GraphicsCommandList* list, u
             for (auto& i : b) std::swap(i.Transition.StateBefore, i.Transition.StateAfter);
             list->ResourceBarrier(2, b);
             c.mode = 0; c.side = float(lens); c.zoom = zoom; c.shape = s.round ? 1 : 0;
-            c.origin[0] = std::round(cx - lens * 0.5f); c.origin[1] = std::round(cy - lens * 0.5f);
+            c.origin[0] = std::round(cx - float(lens) * 0.5f); c.origin[1] = std::round(cy - float(lens) * 0.5f);
             c.copySize[0] = float(x1 - x0); c.copySize[1] = float(y1 - y0);
-            c.centre[0] = cx - x0; c.centre[1] = cy - y0;
+            c.centre[0] = cx - float(x0); c.centre[1] = cy - float(y0);
             submit();
         }
     }
