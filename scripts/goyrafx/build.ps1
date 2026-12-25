@@ -275,7 +275,7 @@ try {
         # Estas dos escriben en una carpeta nueva que reciben como argumento.
         $folder = "$Root\prueba-$t"
         if (Test-Path $folder) { Remove-Item $folder -Recurse -Force }
-        $with = if ($t -in 'veyra_vfg_settings_tests', 'veyra_anr_settings_tests') { @($folder) } else { @() }
+        $with = @(if ($t -in 'veyra_vfg_settings_tests', 'veyra_anr_settings_tests') { $folder })
         $log = & $exe.FullName @with 2>&1 | ForEach-Object { "$_" }
         if ($LASTEXITCODE -eq 0) { Write-Host "  $t bien" }
         else { $bad += $t; Write-Host "  $t FALLA ($LASTEXITCODE)"; $log | Where-Object { $_ -match 'FAIL' } | Select-Object -First 25 | ForEach-Object { Write-Host "    $_" }; $log | Select-Object -Last 3 | ForEach-Object { Write-Host "    $_" } }
