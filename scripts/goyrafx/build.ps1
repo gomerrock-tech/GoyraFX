@@ -308,9 +308,9 @@ New-Item -ItemType Directory -Force "$stage\filters" | Out-Null
 Copy-Item $sgBin "$stage\filters\shaderglass.bin"
 Copy-Item "$src\assets\filters\capturafx.bin" "$stage\filters\capturafx.bin"
 # Generacion de fotogramas de CapturaFX: su red, ONNX Runtime (MIT) y DirectML (redistribuible de Microsoft).
-New-Item -ItemType Directory -Force "$stage\runtime\cfxfg", "$stage\runtime\rife" | Out-Null
-Copy-Item "$src\assets\models\cfxfg.onnx" "$stage\runtime\cfxfg\cfxfg.onnx"
-Copy-Item "$ortDml\ort\runtimes\win-x64\native\onnxruntime.dll", "$ortDml\dml\bin\x64-win\DirectML.dll" "$stage\runtime\rife"
+New-Item -ItemType Directory -Force "$stage\cfxfg" | Out-Null
+Copy-Item "$src\assets\models\cfxfg.onnx" "$stage\cfxfg\cfxfg.onnx"
+Copy-Item "$ortDml\ort\runtimes\win-x64\native\onnxruntime.dll", "$ortDml\dml\bin\x64-win\DirectML.dll" "$stage\cfxfg"
 foreach ($d in 'ort', 'dml') {
     New-Item -ItemType Directory -Force "$stage\licenses\$d" | Out-Null
     Get-ChildItem "$ortDml\$d" -File -Include 'LICENSE*', 'ThirdPartyNotices.txt' -Recurse | Copy-Item -Destination "$stage\licenses\$d"

@@ -45,12 +45,12 @@ std::filesystem::path findFile(std::initializer_list<std::filesystem::path> cand
 std::filesystem::path findDirectMlDll() {
     const auto dl = manualUserDirectory();
     const auto app = appRuntimeDirectory();
-    return findFile({dl / L"dml-1.15.4" / L"DirectML.dll", dl / L"DirectML.dll", app / L"DirectML.dll"});
+    return findFile({dl / L"dml-1.15.4" / L"DirectML.dll", dl / L"DirectML.dll", app / L"DirectML.dll", runtime::applicationRoot() / L"cfxfg" / L"DirectML.dll"});
 }
 std::filesystem::path findOrtDll() {
     const auto dl = manualUserDirectory();
     const auto app = appRuntimeDirectory();
-    return findFile({dl / L"ort-1.24.4" / L"onnxruntime.dll", dl / L"onnxruntime.dll", app / L"onnxruntime.dll"});
+    return findFile({dl / L"ort-1.24.4" / L"onnxruntime.dll", dl / L"onnxruntime.dll", app / L"onnxruntime.dll", runtime::applicationRoot() / L"cfxfg" / L"onnxruntime.dll"});
 }
 std::filesystem::path findModelFile(const std::string& name) {
     const auto dl = manualUserDirectory();

@@ -246,7 +246,7 @@ static QVariantMap scanEffectCapabilities() {
                    !lsfgRuntime ? QObject::tr("需要安装正版 Lossless Scaling（Steam）") : QString{}}};
     out["cfxfg"] = QVariantMap{{"available", lsfgHardware && gfx::CfxfgBackend::runtimeInstalled()},
         {"reason", !lsfgHardware ? QObject::tr("需要支持 DirectX 12 的硬件显卡") :
-                   !gfx::CfxfgBackend::runtimeInstalled() ? QStringLiteral("Falta runtime\\cfxfg o runtime\\rife en la carpeta de GoyraFX") : QString{}}};
+                   !gfx::CfxfgBackend::runtimeInstalled() ? QStringLiteral("Falta la carpeta cfxfg junto a GoyraFX.exe") : QString{}}};
     add("hdr", H::Nvidia, exists(nr / "nvngx_truehdr.dll"), QObject::tr("需要 NVIDIA RTX 显卡"));
     add("flow0", H::Nvidia, true, QObject::tr("需要 NVIDIA RTX 显卡及 NVOF 驱动"));
     add("flow1", H::CrossVendor, true, QObject::tr("需要支持 DirectX 12 的硬件显卡"));

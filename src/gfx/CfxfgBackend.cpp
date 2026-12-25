@@ -21,7 +21,7 @@ Size tensorSize(uint32_t width, uint32_t height) {
     return {w, std::max(1u, uint32_t(std::lround(double(w) * height / width / 128.0))) * 128u};
 }
 }
-std::filesystem::path CfxfgBackend::modelFile() { return runtime::applicationRoot() / L"runtime" / L"cfxfg" / L"cfxfg.onnx"; }
+std::filesystem::path CfxfgBackend::modelFile() { return runtime::applicationRoot() / L"cfxfg" / L"cfxfg.onnx"; }
 bool CfxfgBackend::runtimeInstalled() {
     std::error_code ec;
     return ortDmlInstalled() && std::filesystem::is_regular_file(modelFile(), ec);

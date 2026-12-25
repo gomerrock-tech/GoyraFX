@@ -7,8 +7,9 @@
 namespace veyra::gfx {
 // CapturaFX Frame Generation, the frame generation network of CapturaFX
 // (Antonio). It finds the motion at up to 1152 pixels wide; the blend runs on
-// the GPU at full resolution. Uses the same ONNX Runtime and DirectML as RIFE;
-// the model is runtime\cfxfg\cfxfg.onnx.
+// the GPU at full resolution. The cfxfg folder next to the application holds the
+// model and an ONNX Runtime + DirectML, used unless RIFE brings its own. It is not
+// inside runtime: that folder belongs to the official Veyra package.
 class CfxfgBackend final : public OnnxFgBackend {
 public:
     static constexpr unsigned kMaxMultiplier = 4;
