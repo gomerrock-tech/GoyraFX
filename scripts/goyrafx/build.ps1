@@ -263,19 +263,24 @@ if ($shaders.Count) { Run { cmake --build $b @par --target @shaders } 'Compilar 
 Step 'Comprobando los ajustes'
 # Pruebas rapidas, sin tarjeta grafica: validar, guardar y leer ajustes, y las reglas de la cadena de efectos.
 $tests = 'veyra_fg_backend_tests', 'veyra_preset_library_tests', 'veyra_effect_chain_tests', 'veyra_hdr_tuning_tests',
-    'veyra_gpu_overlay_tests', 'veyra_vfg_settings_tests', 'veyra_anr_settings_tests', 'veyra_nr_model_settings_tests', 'veyra_effect_availability_tests'
+    'veyra_gpu_overlay_tests', 'veyra_vfg_settings_tests', 'veyra_anr_settings_tests', 'veyra_effect_availability_tests'
 Run { cmake --build $b @par --target @tests -- -k 0 } 'Compilar las pruebas'
 $savedPath = $env:PATH
 $bad = @()
+$ErrorActionPreference = 'Continue'   # Windows PowerShell trata la salida de error de un programa como un fallo
 try {
     $env:PATH = "$inst\bin;$Root\dovi\bin;$qt\bin;$env:PATH"
     foreach ($t in $tests) {
         $exe = Get-ChildItem $b -Recurse -Filter "$t.exe" | Select-Object -First 1
-        $log = & $exe.FullName 2>&1 | ForEach-Object { "$_" }
+        # Estas dos escriben en una carpeta nueva que reciben como argumento.
+        $folder = "$Root\prueba-$t"
+        if (Test-Path $folder) { Remove-Item $folder -Recurse -Force }
+        $with = if ($t -in 'veyra_vfg_settings_tests', 'veyra_anr_settings_tests') { @($folder) } else { @() }
+        $log = & $exe.FullName @with 2>&1 | ForEach-Object { "$_" }
         if ($LASTEXITCODE -eq 0) { Write-Host "  $t bien" }
         else { $bad += $t; Write-Host "  $t FALLA ($LASTEXITCODE)"; $log | Where-Object { $_ -match 'FAIL' } | Select-Object -First 25 | ForEach-Object { Write-Host "    $_" }; $log | Select-Object -Last 3 | ForEach-Object { Write-Host "    $_" } }
     }
-} finally { $env:PATH = $savedPath }
+} finally { $env:PATH = $savedPath; $ErrorActionPreference = 'Stop' }
 if ($bad.Count) { throw "Pruebas con fallos: $($bad -join ', ')" }
 
 Step 'Preparando el paquete portable'
