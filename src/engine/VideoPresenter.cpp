@@ -872,6 +872,7 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
     }
     const bool toolsActive=!calibrating&&(tools_.magnifier||tools_.crosshair);
     ID3D12Resource* filteredCapture=nullptr;
+    ID3D12Resource* blurred=nullptr;   // the graph's picture with motion blur
     diagnostics::PresentCallTrace::mark("Inline.window and HDR setup");
     const auto resizeEnd=std::chrono::steady_clock::now();
     if(auto* xess=sink_.xess()){
@@ -978,7 +979,6 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
         shownSlot=pipeline::kOutputPoolSlots+8+commandSlot;
         return D3D12_CPU_DESCRIPTOR_HANDLE{pass_.heap->GetCPUDescriptorHandleForHeapStart().ptr+size_t(shownSlot)*pass_.increment};
     };
-    ID3D12Resource* blurred=nullptr;
     if(blurActive&&commandSlot<kPresentationSlots){
         auto* result=blurPass_.render(list,commandSlot,source,identity.sourceFrameId,blur_);
         if(result!=source){
@@ -1236,7 +1236,7 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
         PresentCapture::Frame captureFrame{source,graph.outputFormat(),graph.workWidth(),graph.workHeight(),hdrMode,graph.outputDitherStep(),generated,preferredWidth,preferredHeight,graph.highQualityPresentation()};
         captureFrame.pacingOffset100ns=displaySlotOffset100ns.value_or(0);captureFrame.filtered=filteredCapture;
         // Without a filter, recordings still get the motion blur.
-        const bool blurredCapture=blurred&&!filteredCapture&&capture_&&capture_->wantsFiltered();
+        const bool blurredCapture=blurred&&!filteredCapture&&filterInRecordings_&&capture_&&capture_->wantsFiltered();
         D3D12_RESOURCE_BARRIER blurBarrier{};
         if(blurredCapture){
             blurBarrier.Type=D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
