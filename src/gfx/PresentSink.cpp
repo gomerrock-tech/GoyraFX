@@ -579,7 +579,7 @@ bool PresentSink::scanoutMonitorEligible() const
 
 bool PresentSink::shouldRunScanoutMonitor() const
 {
-    if (!scanoutMonitor_ || xess_ || !swapChain_) return false;
+    if (!scanoutMonitor_ || xess_ || beam_ || !swapChain_) return false;
     const bool tearingActive = desc_.tearing && !desc_.vsync && tearingSupported_;
     if (tearingActive) return false;
     return displayLatencyEnabled_ || scanoutMonitor_->hasLogFile();
@@ -629,6 +629,7 @@ void PresentSink::setDisplayRefreshHz(double hz)
         latchMs_ = 1.5;
     }
     displayRefreshHz_ = hz;
+    if (beam_) beam_->configure(beamSettings_, hz);
     syncScanoutMonitorPeriod();
 }
 
@@ -939,6 +940,11 @@ bool PresentSink::processMessages(bool& windowClosed)
 ID3D12Resource* PresentSink::currentBackBuffer(uint32_t* acquiredIndex)
 {
     if(!swapChain_)return nullptr;
+    if(beam_){
+        const UINT next=beam_->nextInput();
+        if(acquiredIndex)*acquiredIndex=next;
+        return beam_->input(next);
+    }
     // Provider proxy swapchains own their buffer rotation. Acquire once for
     // both the resource barriers and the matching render-target descriptor.
     const UINT index = swapChain_->GetCurrentBackBufferIndex();
@@ -963,6 +969,15 @@ bool PresentSink::present(Status& status, bool retainDisplaySlot)
     const UINT syncInterval = (desc_.vsync || keepSlot) ? 1 : 0;
     const UINT flags = (desc_.tearing && !desc_.vsync && tearingSupported_) ? DXGI_PRESENT_ALLOW_TEARING : 0;
     ++attemptedPresentCount_;
+    if(beam_){
+        beam_->submit();occluded_=false;
+        // A failure other than a lost device: the owner turns the beam off, see beamFailed().
+        if(!beam_->failed()||(device_&&SUCCEEDED(device_->GetDeviceRemovedReason()))){++presentCount_;presentTiming_.callMs=split();return true;}
+        ++failedPresentCount_;
+        presentTiming_.result=E_FAIL;
+        status=device_&&FAILED(device_->GetDeviceRemovedReason())?Status::DeviceFailure:Status::WindowFailure;
+        return false;
+    }
     const bool beforeOk=!xess_||xess_->beforePresent();
     presentTiming_.beforeMs=split();
     if(!beforeOk){xessFailed_=true;status=Status::WindowFailure;return false;}
@@ -1069,7 +1084,7 @@ bool PresentSink::present(Status& status, bool retainDisplaySlot)
 
 PresentSink::FrameStatisticsDelta PresentSink::sampleFrameStatistics(){
     FrameStatisticsDelta delta;
-    if(!swapChain_)return delta;
+    if(!swapChain_||beam_)return delta;
     DXGI_FRAME_STATISTICS stats{};
     delta.result=swapChain_->GetFrameStatistics(&stats);
     // DXGI_ERROR_FRAME_STATISTICS_DISJOINT: mode change or first frames; a
@@ -1250,6 +1265,7 @@ PresentSink::DisplayLatencySummary PresentSink::takeDisplayLatency(){
         summary.p95Ms=values[std::min(values.size()-1,(values.size()*95+99)/100-1)];summary.maxMs=values.back();
         values.clear();
     }
+    if(beam_)return summary;
     ComPtr<IDXGISwapChainMedia> media;
     DXGI_FRAME_STATISTICS_MEDIA statistics{};
     if(displayLatencyEnabled_&&!xess_&&swapChain_&&SUCCEEDED(swapChain_.As(&media))&&SUCCEEDED(media->GetFrameStatisticsMedia(&statistics)))
@@ -1264,6 +1280,12 @@ bool PresentSink::configurePacing(bool enabled,bool vsync,bool tearing){
     // XeSS owns pacing, but its proxy accepts DXGI VSync independently.
     // Do not install another latency waiter on the provider swap chain.
     if(xess_){pacing_=false;capacityAcquired_=false;desc_.vsync=xess_&&vsync;desc_.tearing=tearing;log::info("pacing",std::format("provider={} applicationWait=0 vsync={} tearing={}","XeSS",desc_.vsync,desc_.tearing));return !enabled;}
+    pacingWanted_=enabled;
+    if(beam_){
+        // The beam thread owns the display queue; stopBeam() applies this.
+        pacing_=false;capacityAcquired_=false;desc_.vsync=vsync;desc_.tearing=tearing;
+        return true;
+    }
     const HRESULT hr=latencyHandle_?swapChain_->SetMaximumFrameLatency(enabled?1:3):enabled?E_NOTIMPL:S_OK;
     pacing_=enabled&&SUCCEEDED(hr);desc_.vsync=vsync;desc_.tearing=tearing;capacityAcquired_=false;
     unsigned stale=0;
@@ -1305,7 +1327,7 @@ bool PresentSink::configurePacing(bool enabled,bool vsync,bool tearing){
     return SUCCEEDED(hr);
 }
 bool PresentSink::waitPresentationReady(unsigned ms){
-    if(!pacing_||!latencyHandle_||capacityAcquired_)return true;
+    if(beam_||!pacing_||!latencyHandle_||capacityAcquired_)return true;
     const auto handle=latencyHandle();
     if(!handle){if(ms)Sleep(ms);return false;} // injected timeout
     const auto result=WaitForSingleObject(handle,ms);
@@ -1323,7 +1345,7 @@ std::optional<UINT> PresentSink::retiredPresentCount()const{
 }
 
 bool PresentSink::probeOccluded(){
-    if(!occluded_||!swapChain_)return occluded_;
+    if(!occluded_||!swapChain_||beam_)return occluded_;
     const HRESULT hr=swapChain_->Present(0,DXGI_PRESENT_TEST);
     if(hr==S_OK){
         occluded_=false;
@@ -1410,6 +1432,36 @@ bool PresentSink::waitForQueueIdle()
     return completed;
 }
 
+bool PresentSink::startBeam()
+{
+    if (scanoutMonitor_) scanoutMonitor_->stop();
+    auto beam = std::make_unique<BeamPresenter>();
+    if (!beam->start(device_, queue_, swapChain_.Get(), latencyHandle_, displayRefreshHz_, beamSettings_)) return false;
+    beam_ = std::move(beam);
+    pacing_ = false; capacityAcquired_ = false; occluded_ = false;
+    resetScanoutState();
+    return true;
+}
+void PresentSink::stopBeam()
+{
+    beam_.reset();
+    resetScanoutState();
+    // Restarts the scanout monitor too.
+    (void)configurePacing(pacingWanted_, desc_.vsync, desc_.tearing);
+}
+bool PresentSink::setBeam(const BeamSettings& settings)
+{
+    const bool wanted = settings.mode != 0 && swapChain_ && !xess_;
+    beamSettings_ = settings;
+    if (wanted == (beam_ != nullptr)) {
+        if (beam_) beam_->configure(settings, displayRefreshHz_);
+        return false;
+    }
+    if (wanted) return waitForQueueIdle() && startBeam();
+    stopBeam();
+    return true;
+}
+
 bool PresentSink::resizeDue() const
 {
     // After a failure, wait 0.2, 0.4 ... up to 3.2 s before the next attempt; the old
@@ -1424,6 +1476,12 @@ void PresentSink::resize(uint32_t width, uint32_t height)
     if (width == width_ && height == height_) return;
     if (!resizeDue()) return;
     diagnostics::CpuStallTrace trace("resize-stall");
+    // Its thread holds the back buffers. Started again whatever happens below.
+    struct BeamPause {
+        PresentSink& sink;const bool paused;
+        ~BeamPause(){if(paused)(void)sink.startBeam();}
+    } beamPause{*this,beam_!=nullptr};
+    beam_.reset();
     const UINT flags = swapChainFlags_;
     // DXGI spec compliance before ResizeBuffers: wait for outstanding GPU
     // work on the presenting queue, pause scanout polling, then release ALL back-buffer references.
@@ -1477,6 +1535,7 @@ void PresentSink::resize(uint32_t width, uint32_t height)
 
 void PresentSink::shutdown()
 {
+    beam_.reset();   // before anything its thread uses
     if(latencyHandle_){CloseHandle(latencyHandle_);latencyHandle_=nullptr;}
     pacing_=false;capacityAcquired_=false;verifyRecoveredSignal_=false;occluded_=false;
     // Dependency order (s10, proven by the 0x87D matrix): backbuffers ->

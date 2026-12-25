@@ -210,6 +210,9 @@ QmlPlayerBridge::QmlPlayerBridge(engine::EngineController& engine, std::filesyst
     applyPreference(QStringLiteral("filterId"));
     applyPreference(QStringLiteral("netScaler"));
     applyPreference(QStringLiteral("capChroma"));
+    auto* noticeTimer=new QTimer(this);
+    connect(noticeTimer,&QTimer::timeout,this,[this]{drawNotices();});
+    noticeTimer->start(200);
 #ifdef VEYRA_ENABLE_REMOTEPLAY
     impl_->engine.setRemotePlayTouchpadPressOnly(impl_->prefBool("ps5TouchpadPressOnly",false));
 #endif

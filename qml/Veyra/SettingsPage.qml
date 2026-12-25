@@ -1759,6 +1759,7 @@ VPage {
                                 { id: "rotateVideo", a: qsTr("画面顺时针旋转 90°") },
                                 { id: "magnifier", a: "Lupa" },
                                 { id: "crosshair", a: "Mira" },
+                                { id: "clock", a: "Reloj" },
                                 { id: "presetNext", a: qsTr("下一个预设") },
                                 { id: "presetPrev", a: qsTr("上一个预设") },
                                 { id: "fgMultiplierCycle", a: qsTr("切换补帧倍率") },

@@ -1,10 +1,22 @@
-# GoyraFX 0.6.0
+# GoyraFX 0.7.0
 
 Mejora de vídeo en tiempo real con la GPU para Windows 11: escalado, HDR, color y
 generación de fotogramas sobre capturadoras, pantalla y archivos locales.
 
 GoyraFX es una **versión modificada de Veyra NRVideo 2.2.6**, de Likely7 y sus
 colaboradores (GPL-3.0). No es un producto oficial de Veyra. Origen y licencia en [NOTICE.md](NOTICE.md).
+
+## Cambios de la 0.7.0
+
+También de **CapturaFX**, en la pestaña de pantalla:
+
+- **Haz CRT** y **fotogramas negros (BFI)**: más nitidez en movimiento. El monitor debe ir al menos al
+  doble de Hz que la imagen. En HDR el haz se cambia por fotogramas negros. **Parpadea**: no lo uses si
+  eres sensible a la luz. No funciona con XeSS.
+- **Desenfoque de movimiento**, de 0 a 100 %. No funciona a la vez que la generación de fotogramas.
+- **Calibración HDR guiada** en cuatro pasos (brillo máximo, blanco, punto de blanco y saturación). Pide
+  salida HDR. No sale en las grabaciones.
+- **Reloj en pantalla** (Ctrl+J), en la esquina que elijas. No sale en las grabaciones.
 
 ## Cambios de la 0.6.0
 
@@ -17,8 +29,8 @@ Funciones traídas de **CapturaFX**:
 - Los filtros de ShaderGlass tienen **ajustes propios**, funcionan con **HDR** y salen en
   **grabaciones, repetición instantánea, capturas y cámara virtual** (se puede quitar).
 
-De CapturaFX faltan: directo por RTMP, reducción de ruido del micrófono, haz CRT y BFI, desenfoque de
-movimiento, calibración HDR guiada, reloj en pantalla y sus filtros que no trae ShaderGlass.
+De CapturaFX faltan: directo por RTMP, reducción de ruido del micrófono y sus filtros que no trae
+ShaderGlass.
 
 ## Cambios de la 0.5.0
 

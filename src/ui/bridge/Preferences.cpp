@@ -414,6 +414,10 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
         {"lensZoom", {15, 60}}, {"lensSize", {15, 60}},
         {"aimShape", {0, 4}}, {"aimColour", {0, 5}}, {"aimSize", {2, 40}}, {"aimThickness", {1, 8}}, {"aimGap", {0, 20}},
         {"aimOpacity", {20, 100}}, {"aimX", {-300, 300}}, {"aimY", {-300, 300}},
+        // CRT beam / black frames, motion blur, monitor calibration (saturation in %) and clock.
+        {"beamMode", {0, 2}}, {"beamGain", {30, 100}}, {"bfiLit", {1, 4}}, {"motionBlur", {0, 100}},
+        {"calPeak", {100, 10000}}, {"calWhite", {80, 500}}, {"calTemp", {5000, 9300}}, {"calTint", {-20, 20}}, {"calSat", {50, 150}},
+        {"clockCorner", {0, 3}},
         // Instant replay (#103): seconds the buffer keeps.
         {"replaySeconds", {15, 600}},
         {"vfgFlowResolution", {540, 1080}},
@@ -429,7 +433,7 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
                                    "vfgPerfOptimized", "fsr4Win10Unlock", "autoWindowsHdr", "proMetersCollapsed",
                                    // Node canvas: left-drag pan for a keyboard or trackpad with no middle button.
                                    "nodeHandPan", "nrStudioPinned", "recordPsychoAq",
-                                   "filterInRecordings", "capDeblock", "lensOn", "lensRound", "aimOn", "aimOutline"};
+                                   "filterInRecordings", "capDeblock", "lensOn", "lensRound", "aimOn", "aimOutline", "calOn", "clockOn", "clockSeconds"};
     QVariant stored;
     if (ranges.contains(key)) {
         bool ok = false; const int n = value.toInt(&ok);
@@ -690,8 +694,10 @@ void QmlPlayerBridge::applyPreference(const QString& key) {
         impl_->engine.setFullscreenFrameStats(impl_->prefBool("fullscreenFrameStats",false)?std::clamp(corner,0,3):-1);
     }
     if(key==QLatin1String("filterId")||key==QLatin1String("filterLines"))applyPictureFilter();
-    if(key==QLatin1String("netScaler")||key==QLatin1String("filterInRecordings")||key.startsWith(QLatin1String("lens"))||key.startsWith(QLatin1String("aim")))
+    if(key==QLatin1String("netScaler")||key==QLatin1String("filterInRecordings")||key.startsWith(QLatin1String("lens"))||key.startsWith(QLatin1String("aim"))||
+        key.startsWith(QLatin1String("beam"))||key==QLatin1String("bfiLit")||key==QLatin1String("motionBlur")||key.startsWith(QLatin1String("cal")))
         applyPictureExtras();
+    if(key.startsWith(QLatin1String("clock")))drawNotices();
     if(key==QLatin1String("capChroma")||key==QLatin1String("capDeband")||key==QLatin1String("capDeblock"))
         engine::EngineController::setCaptureFix(unsigned(impl_->prefs.value(QStringLiteral("capChroma"),0).toInt()),
             unsigned(impl_->prefs.value(QStringLiteral("capDeband"),0).toInt()),impl_->prefBool("capDeblock",false));
@@ -854,7 +860,7 @@ const QVariantMap& shortcutDefaults() {
         {"seekBack", "Left"}, {"seekForward", "Right"},
         {"volumeUp", "Up"}, {"volumeDown", "Down"}, {"mute", "M"},
         {"prevTrack", "PgUp"}, {"nextTrack", "PgDown"},
-        {"rotateVideo", "Ctrl+R"}, {"magnifier", "F5"}, {"crosshair", "Shift+F5"},
+        {"rotateVideo", "Ctrl+R"}, {"magnifier", "F5"}, {"crosshair", "Shift+F5"}, {"clock", "Ctrl+J"},
         {"subtitleToggle", "B"}, {"subtitleDelayBack", "Z"}, {"subtitleDelayForward", "X"},
         {"subtitleCyclePrimary", "T"}, {"subtitleCycleSecondary", "Y"},
         {"openFile", "Ctrl+O"}, {"openUrl", "Ctrl+U"}, {"exportPage", "Ctrl+E"},

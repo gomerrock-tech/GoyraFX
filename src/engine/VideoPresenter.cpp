@@ -235,7 +235,7 @@ bool VideoPresenter::open(gfx::D3D12DeviceContext& ctx,HWND window,pipeline::Enh
     }
     if(!reuse&&!sink_.initialize(ctx.device(),queue,d,st,prepared?std::move(prepared->xess):nullptr))return false;
     if(reuse)veyra::log::info("present-reuse",std::format("retained native swapchain generation={} format={} fg={} output={}x{}; rebinding drained graph descriptors",generation_,unsigned(graph.outputFormat()),graph.fgEnabled(),graph.workWidth(),graph.workHeight()));
-    pass_={};frameStats_.resetPass();overlayCompositor_.reset();rtvs_.Reset();compositeTarget_.Reset();exclusionUiTarget_.Reset();exclusionHudlessTarget_.Reset();
+    pass_={};frameStats_.resetPass();overlayCompositor_.reset();noticeCompositor_.reset();blurPass_.reset();rtvs_.Reset();compositeTarget_.Reset();exclusionUiTarget_.Reset();exclusionHudlessTarget_.Reset();
     exclusionUiEnabled_=graph.xessEnabled()&&graph.exclusionUi(0)!=nullptr;
     PreparedOpening direct;
     if(!prepared&&!createPresentationPasses(ctx,graph,direct,sink_.xess()!=nullptr))return false;
@@ -295,15 +295,18 @@ bool VideoPresenter::prepareGraphChange(){
 }
 bool VideoPresenter::refresh(ID3D12Device* device){
     prepared_.valid=false;
-    overlayCompositor_.reset();
+    overlayCompositor_.reset();noticeCompositor_.reset();
     // ResizeBuffers keeps the swapchain object and may retain its metadata.
     // Request a resend without forgetting an active hint that must be cleared
     // if the user disables metadata immediately after a resize.
     Microsoft::WRL::ComPtr<ID3D12Resource> bb;
     DXGI_SWAP_CHAIN_DESC1 chainDesc{};
-    const unsigned buffers=SUCCEEDED(sink_.swapChain()->GetDesc1(&chainDesc))?std::min(4u,unsigned(chainDesc.BufferCount)):3u;
+    const unsigned buffers=sink_.beamActive()?sink_.bufferCount():
+        SUCCEEDED(sink_.swapChain()->GetDesc1(&chainDesc))?std::min(4u,unsigned(chainDesc.BufferCount)):3u;
     for(unsigned i=0;i<buffers;++i){
-        bb.Reset();const HRESULT hr=sink_.swapChain()->GetBuffer(i,IID_PPV_ARGS(&bb));
+        bb.Reset();HRESULT hr=S_OK;
+        if(sink_.beamActive()){bb=sink_.buffer(i);if(!bb)hr=E_FAIL;}
+        else hr=sink_.swapChain()->GetBuffer(i,IID_PPV_ARGS(&bb));
         if(FAILED(hr)){veyra::log::error("present-copy",std::format("GetBuffer index={} hr=0x{:X}",i,unsigned(hr)));return false;}
         device->CreateRenderTargetView(bb.Get(),nullptr,{rtvs_->GetCPUDescriptorHandleForHeapStart().ptr+size_t(i)*inc_});
     }
@@ -518,6 +521,7 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
         overlays_->gameSubHud.extent.store(packed,std::memory_order_relaxed);
     }
     const auto frameOverlays=GpuOverlayCompositor::capture(overlays_);
+    const auto noticeOverlays=GpuOverlayCompositor::capture(notices_);
     // The UI keeps pumping messages during the native move loop. Retain and
     // stretch current buffers there instead of repeatedly draining the GPU
     // and rebuilding provider resources at monitor/DPI boundaries.
@@ -550,6 +554,32 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
     filterBlocked_=!filterSelection_.id.empty()&&!filterUsable;
     const uint32_t hdrMode=graph.hdrOutput()?(graph.hdr10Output()?2u:1u):0u;
     filter_.select(ctx.device(),filterSelection_,graph.outputFormat(),hdrMode);
+    // CRT beam or black frames. Not under the calibration pictures, nor with XeSS.
+    calibrationUsable_=graph.hdrOutput()&&!sink_.xess();
+    const bool calibrating=calibration_.step>=0&&calibrationUsable_;
+    auto beam=beamWanted_;
+    if(calibrating||!presentationQueue_||sink_.xess())beam={};
+    if(sink_.beamFailed()&&!prepareOnly){
+        veyra::log::error("beam","turned off after a presentation failure");
+        if(!ring.drainQueue())return false;
+        if(sink_.setBeam({})&&!refresh(ctx.device()))return false;
+        beamApplied_=beam;
+    }
+    if(beam!=beamApplied_){
+        if(prepareOnly)return false;
+        // A beam that failed to start is not tried again until its settings change.
+        if((beam.mode!=0)!=sink_.beamActive()&&!ring.drainQueue())return false;
+        const bool replaced=sink_.setBeam(beam);
+        beamApplied_=beam;
+        if(replaced&&!refresh(ctx.device()))return false;
+    }
+    // The blurred picture replaces the graph's; with frame generation there is none.
+    beamBlocked_=beamWanted_.mode!=0&&!calibrating&&!sink_.beamActive();
+    blurBlocked_=blur_>0&&(!presentationQueue_||sink_.xess()||graph.fgEnabled());
+    const bool blurUsable=blur_>0&&presentationQueue_&&!sink_.xess()&&!graph.fgEnabled()&&!generated&&identity.sourceFrameId!=0;
+    const bool calibrationActive=calibrationUsable_&&calibration_.active();
+    if(prepareOnly&&((blurUsable&&blurPass_.needsCommit(ctx.device(),graph.workWidth(),graph.workHeight(),graph.outputFormat()))||
+        (calibrationActive&&calibrationPass_.needsCommit(ctx.device(),sink_.bufferWidth(),sink_.bufferHeight(),graph.outputFormat()))))return false;
     // Upscaling network: replaces the picture the blit draws.
     const bool networkUsable=presentationQueue_&&!sink_.xess();
     networkBlocked_=!network_.empty()&&!networkUsable;
@@ -778,7 +808,7 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
     const RetainedFrame retained{graph.presentationReadyFenceObject(slot,generated),graph.presentationReadyFence(slot,generated),
         slot,unsigned(rc.right),unsigned(rc.bottom),generated,referencesValid,baseReference,IsWindowVisible(window_)!=FALSE,
         comparison,split,view,identity,MonitorFromWindow(window_,MONITOR_DEFAULTTONEAREST),graph.hdrOutput()?effective:HdrCurveSettings{},frameStatsCorner_,
-        frameOverlays.subtitleSerial(),frameOverlays.gameSubSerial()};
+        frameOverlays.subtitleSerial()^(noticeOverlays.subtitleSerial()<<32),frameOverlays.gameSubSerial()^(noticeOverlays.gameSubSerial()<<32)};
     // Pausing keeps the last flip-model buffer visible. Re-submit only when
     // its producer fence, view, comparison, visibility, monitor or size changes.
     // Deferred resize must keep polling until the actual buffers match.
@@ -807,7 +837,17 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
         const auto packed=GpuOverlayMailbox::pack(sink_.bufferWidth(),sink_.bufferHeight());
         overlays_->subtitles.extent.store(packed,std::memory_order_relaxed);
         overlays_->gameSubHud.extent.store(packed,std::memory_order_relaxed);
+        if(notices_){notices_->subtitles.extent.store(packed,std::memory_order_relaxed);notices_->gameSubHud.extent.store(packed,std::memory_order_relaxed);}
     }
+    if(blurUsable&&blurPass_.needsCommit(ctx.device(),graph.workWidth(),graph.workHeight(),graph.outputFormat())){
+        if(!ring.drainQueue())return false;
+        blurPass_.commit(ctx.device(),graph.workWidth(),graph.workHeight(),graph.outputFormat(),kPresentationSlots);
+    }
+    if(calibrationActive&&calibrationPass_.needsCommit(ctx.device(),sink_.bufferWidth(),sink_.bufferHeight(),graph.outputFormat())){
+        if(!ring.drainQueue())return false;
+        calibrationPass_.commit(ctx.device(),sink_.bufferWidth(),sink_.bufferHeight(),graph.outputFormat(),4);
+    }
+    const bool blurActive=blurUsable&&blurPass_.ready();
     applyHdrMetadata(graph,hdrMetadata,effective,identity);
     bool filterActive=false;
     const auto filterRect=filterArea();
@@ -830,7 +870,7 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
             filter_.createCapture(graph.workWidth(),graph.workHeight());
         }
     }
-    const bool toolsActive=tools_.magnifier||tools_.crosshair;
+    const bool toolsActive=!calibrating&&(tools_.magnifier||tools_.crosshair);
     ID3D12Resource* filteredCapture=nullptr;
     diagnostics::PresentCallTrace::mark("Inline.window and HDR setup");
     const auto resizeEnd=std::chrono::steady_clock::now();
@@ -870,13 +910,19 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
         if(frameOverlays.gameSubHud)overlays_->gameSubHud.failed.store(failed,std::memory_order_relaxed);
     }
     const bool hasGpuOverlays=!frameOverlays.empty()&&overlayCompositorReady;
+    bool noticePending=false;
+    OverlayUploadGuard noticeGuard{noticeCompositor_,noticePending};
+    const bool noticesUsable=notices_&&!sink_.xess();
+    const bool noticesReady=noticesUsable&&noticeCompositor_.prepareAndUpload(ctx.device(),list,commandSlot,graph.outputFormat(),noticeOverlays);
+    noticePending=noticesUsable;
+    const bool hasNotices=noticesReady&&!noticeOverlays.empty();
     const auto [renderW,renderH]=view.renderedSize(float(rc.right),float(rc.bottom),float(graph.workWidth()),float(graph.workHeight()));
     const float curveFlag=(hdrCurve.enabled&&graph.hdrOutput())?16.0f:0.0f;
     const bool p7Frame=graph.doviP7Active();
     const float ditherFlag=(graph.hdrOutput()&&p7Frame)?512.0f:0.0f;   // 256 is the alpha round trip in 2.1.6
     const auto srcDesc=source->GetDesc();
     const auto bbDesc=bb->GetDesc();
-    const bool fastCopy1to1=!filterActive&&!networkActive&&!toolsActive&&!copyBeforePresent_&&!sink_.xess()&&!comparison&&
+    const bool fastCopy1to1=!filterActive&&!networkActive&&!toolsActive&&!blurActive&&!calibrationActive&&!hasNotices&&!copyBeforePresent_&&!sink_.xess()&&!comparison&&
         widthRatio==1.0f&&view.quarterTurns()==0&&view.zoom==1.0f&&view.centerX==0.5f&&view.centerY==0.5f&&
         uint32_t(rc.right)==graph.workWidth()&&uint32_t(rc.bottom)==graph.workHeight()&&
         sink_.bufferWidth()==graph.workWidth()&&sink_.bufferHeight()==graph.workHeight()&&
@@ -928,11 +974,22 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
     // The picture to draw: the graph's own or the one the network enlarged.
     auto* shown=source;auto shownFormat=graph.outputFormat();
     unsigned shownSlot=slot+(generated?2:0);
+    const auto replaceShown=[&]{
+        shownSlot=pipeline::kOutputPoolSlots+8+commandSlot;
+        return D3D12_CPU_DESCRIPTOR_HANDLE{pass_.heap->GetCPUDescriptorHandleForHeapStart().ptr+size_t(shownSlot)*pass_.increment};
+    };
+    ID3D12Resource* blurred=nullptr;
+    if(blurActive&&commandSlot<kPresentationSlots){
+        auto* result=blurPass_.render(list,commandSlot,source,identity.sourceFrameId,blur_);
+        if(result!=source){
+            blurred=shown=result;
+            blurPass_.describe(replaceShown());
+        }
+    }
     if(networkActive&&commandSlot<kPresentationSlots){
-        if(auto* enlarged=scaler_.render(list,commandSlot,source,graph.outputFormat())){
+        if(auto* enlarged=scaler_.render(list,commandSlot,shown,graph.outputFormat())){
             shown=enlarged;shownFormat=gfx::NetScaler::kFormat;
-            shownSlot=pipeline::kOutputPoolSlots+8+commandSlot;
-            scaler_.describe(enlarged,{pass_.heap->GetCPUDescriptorHandleForHeapStart().ptr+size_t(shownSlot)*pass_.increment});
+            scaler_.describe(enlarged,replaceShown());
         }
     }
     // PresentBlit fullscreen quad writes every pixel of the swapchain backbuffer
@@ -1123,9 +1180,12 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
         list->SetDescriptorHeaps(1,heaps);list->SetGraphicsRootSignature(pass_.rootSig.Get());list->SetPipelineState(blitState);
         list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     }
-    if(toolsActive){
+    if(calibrationActive)
+        calibrationPass_.draw(list,commandSlot,renderTarget,rtv,filterRect.x,filterRect.y,float(filterRect.width),float(filterRect.height),calibration_);
+    if(toolsActive)
         toolsPass_.draw(ctx.device(),list,commandSlot,renderTarget,rtv,graph.outputFormat(),hdrMode,bufferWidth,bufferHeight,
             {filterRect.x,filterRect.y,float(filterRect.width),float(filterRect.height)},tools_);
+    if(toolsActive||calibrationActive){
         list->OMSetRenderTargets(1,&rtv,FALSE,nullptr);
         list->RSSetViewports(1,&viewport);list->RSSetScissorRects(1,&rect);
         list->SetDescriptorHeaps(1,heaps);list->SetGraphicsRootSignature(pass_.rootSig.Get());list->SetPipelineState(blitState);
@@ -1147,6 +1207,7 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
     if(hasGpuOverlays)overlayCompositor_.draw(list,renderTarget,rtv,bufferWidth,bufferHeight,graph.outputFormat(),frameOverlays,false);
     overlayCorner=frameStatsReady&&!xessFrameStatsFailed_?frameStatsCorner_:-1;
     frameStats_.draw(list,rtv,bufferWidth,bufferHeight,overlayCorner);
+    if(hasNotices)noticeCompositor_.draw(list,renderTarget,rtv,bufferWidth,bufferHeight,graph.outputFormat(),noticeOverlays,false);
     for(auto& b:barriers)std::swap(b.Transition.StateBefore,b.Transition.StateAfter);
     if(copyBeforePresent_)barriers[1].Transition.StateAfter=D3D12_RESOURCE_STATE_COPY_SOURCE;
     list->ResourceBarrier(2,barriers);
@@ -1174,7 +1235,21 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
         const uint32_t preferredHeight=graph.usesPreviewDisplayResolution()?graph.workHeight():graph.sourceHeight();
         PresentCapture::Frame captureFrame{source,graph.outputFormat(),graph.workWidth(),graph.workHeight(),hdrMode,graph.outputDitherStep(),generated,preferredWidth,preferredHeight,graph.highQualityPresentation()};
         captureFrame.pacingOffset100ns=displaySlotOffset100ns.value_or(0);captureFrame.filtered=filteredCapture;
+        // Without a filter, recordings still get the motion blur.
+        const bool blurredCapture=blurred&&!filteredCapture&&capture_&&capture_->wantsFiltered();
+        D3D12_RESOURCE_BARRIER blurBarrier{};
+        if(blurredCapture){
+            blurBarrier.Type=D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+            blurBarrier.Transition={blurred,D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES,D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,D3D12_RESOURCE_STATE_COMMON};
+            list->ResourceBarrier(1,&blurBarrier);
+            captureFrame.filtered=blurred;
+        }
         if(capture_)captureRecorded=capture_->record(list,captureFrame);
+        if(blurredCapture){
+            std::swap(blurBarrier.Transition.StateBefore,blurBarrier.Transition.StateAfter);
+            list->ResourceBarrier(1,&blurBarrier);
+            captureFrame.filtered=nullptr;
+        }
         if(contentTap){
             // A new blit replaces any prepared frame that did not flip.
             contentTap->discarded();
@@ -1359,6 +1434,7 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
     diagnostics::PresentCallTrace::mark("Inline.submit blit commands");
     if(!blitSubmitted)return false;
     overlayPendingCommit=false;overlayCompositor_.commitUploads();
+    if(noticePending){noticePending=false;noticeCompositor_.commitUploads();}
     gpuTimer_.submitted(ring.lastSignaledValue());
     reflex_.blitEnd(reflexFrame);
     const bool observePresent=captureRecorded;
@@ -1587,6 +1663,7 @@ void VideoPresenter::close(){
     // Drain the presenting queue (including shared-queue XeSS work) and release
     // the swapchain BEFORE releasing any D3D12 resources referenced by command lists (#169).
     sink_.shutdown();
+    beamApplied_={};noticeCompositor_.reset();blurPass_.reset();
     hasPresented_=false;gpuTimer_.close();compositeTarget_.Reset();exclusionUiTarget_.Reset();exclusionHudlessTarget_.Reset();exclusionUiEnabled_=false;copyBeforePresent_=copyEligible_=false;rtvs_.Reset();
     // The expansion table is an UPLOAD heap resource with a live mapping; unmap
     // before releasing it, or the next chain leaks both.

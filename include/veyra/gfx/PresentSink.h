@@ -22,6 +22,7 @@
 #include "veyra/Result.h"
 #include "veyra/gfx/ScanoutTelemetry.h"
 #include "veyra/gfx/XessPresenter.h"
+#include "veyra/gfx/BeamPresenter.h"
 
 namespace veyra::gfx {
 
@@ -111,6 +112,16 @@ public:
     // responsibility; the buffer is in COMMON/PRESENT state on acquire).
     ID3D12Resource* currentBackBuffer(uint32_t* acquiredIndex = nullptr);
 
+    // CRT beam or black frame insertion: a thread presents at every refresh and the
+    // back buffers seen from here become its input textures. The caller has drained its
+    // queue and recreates its views when this returns true. Not with XeSS.
+    bool setBeam(const BeamSettings& settings);
+    bool beamActive() const { return beam_ != nullptr; }
+    bool beamFailed() const { return beam_ && beam_->failed(); }
+    BeamStatus beamStatus() const { return beam_ ? beam_->status() : BeamStatus{}; }
+    unsigned bufferCount() const { return beam_ ? BeamPresenter::kInputs : bufferCount_; }
+    ID3D12Resource* buffer(unsigned index) const { return beam_ ? beam_->input(index) : index < bufferCount_ ? backBuffers_[index].Get() : nullptr; }
+
     // Presents the current back buffer. Returns false on device-lost class
     // failures (caller must trigger recovery).
     bool present(Status& status, bool retainDisplaySlot = false);
@@ -164,7 +175,7 @@ public:
     ScanoutTelemetry scanoutTelemetry() const;
     void setEarlyReleaseActive(bool active){earlyReleaseActive_=active;}
     HANDLE latencyHandle() const {
-        return pacing_ && !(testCapacityHoldUntil_ && GetTickCount64() < testCapacityHoldUntil_)
+        return pacing_ && !beam_ && !(testCapacityHoldUntil_ && GetTickCount64() < testCapacityHoldUntil_)
             ? latencyHandle_ : nullptr;
     }
     // Host 100 ns (steady_clock). The last vblank and measured period come from
@@ -271,6 +282,11 @@ private:
     ComPtr<IDXGISwapChain3> swapChain_;
     ComPtr<IDXGISwapChain4> swapChain4_; // custom: cached QI for SetHDRMetaData
     std::unique_ptr<XessPresenter> xess_;
+    std::unique_ptr<BeamPresenter> beam_;
+    BeamSettings beamSettings_;
+    bool pacingWanted_ = false;
+    bool startBeam();
+    void stopBeam();
     ComPtr<ID3D12Resource> backBuffers_[4];
     UINT bufferCount_ = 3;
     bool closed_ = false;

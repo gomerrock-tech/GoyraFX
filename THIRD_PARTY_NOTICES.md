@@ -60,7 +60,11 @@ own installation, maps that file as data and never changes it.
 CapturaFX is the GoyraFX author's own program. From it come the CapturaFX Super
 Resolution networks (`assets/filters/capturafx.bin`), the CapturaFX Frame Generation
 network (`assets/models/cfxfg.onnx`) and the algorithms in `shaders/CaptureFix.hlsl`,
-`PictureTools.hlsl`, `CfxfgWarp.hlsl` and the HDR part of `FilterInput.hlsl`.
+`PictureTools.hlsl`, `CfxfgWarp.hlsl`, `MotionBlur.hlsl`, `BeamPresent.hlsl`,
+`DisplayCalibration.hlsl` and the HDR part of `FilterInput.hlsl`.
+
+The CRT beam simulation in `shaders/BeamPresent.hlsl` follows the method published by
+Mark Rejhon ([Blur Busters](https://blurbusters.com)) and Timothy Lottes.
 
 `assets/filters/capturafx.bin` also holds three
 [Anime4K](https://github.com/bloc97/Anime4K) networks by bloc97, MIT

@@ -20,6 +20,7 @@ struct PictureToolsSettings {
     float size = 10, thickness = 2, gap = 4; // pixels at 1080p
     float opacity = 0.9f;
     bool outline = true;
+    float white = 203;                       // nits of SDR white in HDR
     float offsetX = 0, offsetY = 0;          // both tools, pixels at 1080p from the centre
     bool operator==(const PictureToolsSettings&) const = default;
 };

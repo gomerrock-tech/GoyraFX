@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(veyra VERSION 0.6.0 LANGUAGES C CXX)
+project(veyra VERSION 0.7.0 LANGUAGES C CXX)
 
 # The Windows runtime needs the resource compiler; Linux does not have one.
 if(WIN32)
@@ -266,6 +266,9 @@ add_library(veyra_gfx STATIC
   src/gfx/FilterChain.cpp
   src/gfx/NetScaler.cpp
   src/gfx/PictureTools.cpp
+  src/gfx/MotionBlur.cpp
+  src/gfx/DisplayCalibration.cpp
+  src/gfx/BeamPresenter.cpp
   src/gfx/AmfVideoSrBackend.cpp
   src/gfx/FsrSrBackend.cpp
   src/gfx/XessSrBackend.cpp
@@ -548,6 +551,10 @@ veyra_add_graphics_shader_pair(veyra_shader_present_blit PresentBlit)
 veyra_add_graphics_shader_pair(veyra_shader_filter_input FilterInput)
 # Magnifier and crosshair (PictureTools).
 veyra_add_graphics_shader_pair(veyra_shader_picture_tools PictureTools)
+# CapturaFX: motion blur, CRT beam / black frames, HDR calibration of the monitor.
+veyra_add_graphics_shader_pair(veyra_shader_motion_blur MotionBlur)
+veyra_add_graphics_shader_pair(veyra_shader_beam_present BeamPresent)
+veyra_add_graphics_shader_pair(veyra_shader_display_calibration DisplayCalibration)
 veyra_add_graphics_shader_pair(veyra_shader_fullscreen_frame_stats FullscreenFrameStats)
 veyra_add_graphics_shader_pair(veyra_shader_overlay_composite OverlayComposite)
 veyra_add_compute_shader(veyra_shader_present_motion PresentMotion)
@@ -2344,7 +2351,7 @@ target_link_options(veyra_hdr_tuning_tests PRIVATE /STACK:33554432)
   target_compile_definitions(veyra_popup_selector_tests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
   target_link_libraries(veyra_popup_selector_tests PRIVATE veyra_base comctl32)
   add_dependencies(veyra_engine veyra_shader_adaptive_blit veyra_shader_adaptive_motion
-    veyra_shader_hdr_video_sr veyra_shader_present_motion veyra_shader_present_blit veyra_shader_filter_input veyra_shader_picture_tools veyra_shader_hdr_coverage veyra_shader_fullscreen_frame_stats veyra_shader_overlay_composite)
+    veyra_shader_hdr_video_sr veyra_shader_present_motion veyra_shader_present_blit veyra_shader_filter_input veyra_shader_picture_tools veyra_shader_motion_blur veyra_shader_beam_present veyra_shader_display_calibration veyra_shader_hdr_coverage veyra_shader_fullscreen_frame_stats veyra_shader_overlay_composite)
   add_dependencies(veyra_engine veyra_shader_console_aim_luma)
   add_executable(veyra_hdr_color_tests tests/integration/HdrColorTests.cpp)
   add_executable(veyra_hdr_output_tuning_gpu_tests tests/integration/HdrOutputTuningGpuTests.cpp)

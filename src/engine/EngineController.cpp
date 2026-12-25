@@ -2662,7 +2662,10 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                 {std::lock_guard lock(mutex_);requested=presentation_;revision=presentationRevision_;}
                 presenter->setFullscreenFrameStats(requested.fullscreen&&!isImage?fullscreenFrameStatsCorner_.load():-1);
                 {std::lock_guard lock(filterMutex_);presenter->setFilter(filterSelection_);
-                 presenter->setPictureExtras(pictureExtras_.network,pictureExtras_.tools,pictureExtras_.filterInRecordings);}
+                 presenter->setPictureExtras(pictureExtras_.network,pictureExtras_.tools,pictureExtras_.filterInRecordings);
+                 presenter->setMotionExtras(pictureExtras_.motionBlur,pictureExtras_.beam,pictureExtras_.calibration);
+                 presenter->setNotices(&notices_);
+                 const auto extrasNow=presenter->extrasStatus();pictureExtrasStatus_={extrasNow.beam,extrasNow.beamBlocked,extrasNow.blurBlocked,extrasNow.hdr};}
                 filterState_=presenter->filterState();networkState_=presenter->networkState();
                 // Poll completed display/VRR queries before comparing policy.
                 // It must not make synchronous driver calls on the GPU owner.

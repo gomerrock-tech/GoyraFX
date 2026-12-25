@@ -443,6 +443,10 @@ struct QmlPlayerBridge::Impl {
     // Declared after everything the worker touches, so it is joined first.
     std::jthread subAlignWorker;
     QVariantMap prefs;
+    // Guided HDR calibration: open step and its values, not saved yet. Texts drawn over the picture.
+    int calibrationStep = -1;
+    QVariantMap calibrationDraft;
+    QString calibrationShown, clockShown;
     // Live recording state published by the engine (see LiveRecorder.h).
     QVariantMap recordingState;
     std::shared_ptr<engine::RecordingHud> activeRecordingHudMailbox;

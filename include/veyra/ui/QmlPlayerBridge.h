@@ -795,6 +795,11 @@ public:
     Q_INVOKABLE void resetPictureFilterParameters(const QString& id);
     void applyPictureFilter();
     void applyPictureExtras();
+    // {beam, videoHz, refreshHz, tooSlow, beamBlocked, blurBlocked, hdr} of the picture now shown.
+    Q_INVOKABLE QVariantMap pictureExtrasStatus() const;
+    // Guided HDR calibration: shows a step (0-3) with these values; -1 goes back to the saved ones.
+    Q_INVOKABLE void previewCalibration(int step, const QVariantMap& values);
+    void drawNotices();   // clock and calibration text
     Q_INVOKABLE bool playAdjacentTrack(int delta);
     Q_INVOKABLE void addPlaylistFilesDialog();
     Q_INVOKABLE void addPlaylistFolderDialog();

@@ -65,7 +65,7 @@ void PictureTools::draw(ID3D12Device* device, ID3D12GraphicsCommandList* list, u
     const float unit = float(targetHeight) / 1080.0f;
     const float cx = (left + right) * 0.5f + s.offsetX * unit, cy = (top + bottom) * 0.5f + s.offsetY * unit;
     Constants c{};
-    c.output = int(hdrMode); c.white = 203.0f;
+    c.output = int(hdrMode); c.white = s.white;
     ID3D12DescriptorHeap* heaps[] = {p.srvs.Get()};
     const auto submit = [&] {
         list->OMSetRenderTargets(1, &rtv, FALSE, nullptr);

@@ -378,6 +378,7 @@ struct FilterChain::Impl {
     FilterSelection selection;
     DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
     uint32_t hdrMode = 0;
+    float white = 203;
     bool newParameters = false;
     std::atomic<FilterState> state{FilterState::Off};
 
@@ -431,8 +432,8 @@ struct FilterChain::Impl {
         const auto cpu = srvs->GetCPUDescriptorHandleForHeapStart();
         views.srv(from, fromFormat, {cpu.ptr + SIZE_T(at) * srvStep});
         views.srv(mode >= 5 ? hdrPicture.Get() : nullptr, format, {cpu.ptr + SIZE_T(at + 1) * srvStep});
-        struct { float sizes[4]; int mode; float white, peak, unused, corner[2]; } values{
-            {float(fromWidth), float(fromHeight), width, height}, mode, 203.0f, 2000.0f, 0, {x, y}};
+        struct { float sizes[4]; int mode; float whiteNits, peak, unused, corner[2]; } values{
+            {float(fromWidth), float(fromHeight), width, height}, mode, white, 2000.0f, 0, {x, y}};
         list->SetGraphicsRoot32BitConstants(0, 10, &values, 0);
         list->SetGraphicsRootDescriptorTable(1, {srvs->GetGPUDescriptorHandleForHeapStart().ptr + uint64_t(at) * srvStep});
         list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
@@ -730,6 +731,7 @@ bool FilterChain::render(ID3D12GraphicsCommandList* list, uint32_t commandSlot, 
     return true;
 }
 
+void FilterChain::setWhite(float nits) { p_->white = nits; }
 bool FilterChain::needsCapture(uint32_t width, uint32_t height) const { return p_->captureWidth != width || p_->captureHeight != height; }
 bool FilterChain::createCapture(uint32_t width, uint32_t height) {
     auto& p = *p_;

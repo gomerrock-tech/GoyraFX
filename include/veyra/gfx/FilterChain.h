@@ -108,6 +108,7 @@ public:
                 float x, float y, uint32_t width, uint32_t height, bool keep = false);
     // The filtered picture at another size, for recordings: the target's format, in
     // COMMON. Needs createCapture() while no list uses the previous one.
+    void setWhite(float nits);   // SDR white in HDR
     bool needsCapture(uint32_t width, uint32_t height) const;
     bool createCapture(uint32_t width, uint32_t height);
     ID3D12Resource* capture(ID3D12GraphicsCommandList* list, uint32_t commandSlot);

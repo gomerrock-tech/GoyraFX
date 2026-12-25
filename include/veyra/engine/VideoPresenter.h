@@ -13,6 +13,8 @@
 #include "veyra/gfx/FilterChain.h"
 #include "veyra/gfx/NetScaler.h"
 #include "veyra/gfx/PictureTools.h"
+#include "veyra/gfx/MotionBlur.h"
+#include "veyra/gfx/DisplayCalibration.h"
 #include "veyra/gfx/ReflexSession.h"
 #include "veyra/gfx/NvidiaVrr.h"
 #include "veyra/engine/PresentationSettings.h"
@@ -187,6 +189,18 @@ public:
         if(network_==network&&tools_==tools)return;
         network_=network;tools_=tools;prepared_.valid=false;retainedFrame_.reset();
     }
+    // Motion blur, CRT beam or black frames, and the HDR calibration of the monitor.
+    void setMotionExtras(float blur,const gfx::BeamSettings& beam,const gfx::DisplayCalibrationSettings& calibration){
+        if(blur_==blur&&beamWanted_==beam&&calibration_==calibration)return;
+        blur_=blur;beamWanted_=beam;calibration_=calibration;
+        filter_.setWhite(calibration.white);
+        prepared_.valid=false;retainedFrame_.reset();
+    }
+    // The clock and the calibration text: on screen only, over everything else.
+    void setNotices(OverlayStack* notices){notices_=notices;}
+    // What of the above is running. blocked: chosen, but this presentation path cannot do it.
+    struct ExtrasStatus{gfx::BeamStatus beam;bool beamBlocked=false,blurBlocked=false,hdr=false;};
+    ExtrasStatus extrasStatus()const{return {sink_.beamStatus(),beamBlocked_,blurBlocked_,calibrationUsable_};}
     // Unsupported: this presentation path cannot run it. Off with a network chosen: nothing to enlarge.
     gfx::FilterState networkState()const{return networkBlocked_?gfx::FilterState::Unsupported:!network_.empty()&&scaler_.idle()?gfx::FilterState::Off:scaler_.state();}
     gfx::FilterState filterState()const{return filterBlocked_?gfx::FilterState::Unsupported:filter_.state();}
@@ -394,6 +408,14 @@ private:
     gfx::PictureToolsSettings tools_;
     gfx::PictureTools toolsPass_;
     bool filterInRecordings_=true;
+    float blur_=0;
+    bool beamBlocked_=false,blurBlocked_=false,calibrationUsable_=false;
+    gfx::MotionBlur blurPass_;
+    gfx::BeamSettings beamWanted_,beamApplied_;
+    gfx::DisplayCalibrationSettings calibration_;
+    gfx::DisplayCalibration calibrationPass_;
+    OverlayStack* notices_=nullptr;
+    GpuOverlayCompositor noticeCompositor_;
     std::chrono::steady_clock::time_point regionCheckedAt_{};
     bool windowOccluded_=false;
     bool presentImpl(gfx::D3D12DeviceContext&,gfx::CommandSlotRing&,pipeline::EnhanceGraph&,unsigned slot,bool generated,bool referencesValid,int comparison,bool baseReference,float split,pipeline::FrameIdentity identity,PreviewView view,int64_t sourcePts100ns,bool retainUnchanged,bool prepareOnly,std::optional<int64_t> displaySlotOffset100ns=std::nullopt);

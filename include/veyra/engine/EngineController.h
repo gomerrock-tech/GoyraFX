@@ -1,6 +1,8 @@
 #pragma once
 #include "veyra/gfx/FilterChain.h"
 #include "veyra/gfx/PictureTools.h"
+#include "veyra/gfx/BeamPresenter.h"
+#include "veyra/gfx/DisplayCalibration.h"
 #include "veyra/pipeline/FramePacket.h"
 #include "veyra/engine/PresentTearingDetector.h"
 #include <windows.h>
@@ -392,7 +394,13 @@ public:
     void setPictureFilter(gfx::FilterSelection selection){{std::lock_guard lock(filterMutex_);filterSelection_=std::move(selection);}idleWake_.notify();}
     gfx::FilterState pictureFilterState()const{return filterState_;}
     // CapturaFX's upscaling networks, magnifier and crosshair, all in the preview window.
-    struct PictureExtras{std::string network;gfx::PictureToolsSettings tools;bool filterInRecordings=true;};
+    struct PictureExtras{std::string network;gfx::PictureToolsSettings tools;bool filterInRecordings=true;
+        float motionBlur=0;gfx::BeamSettings beam;gfx::DisplayCalibrationSettings calibration;};
+    // blocked: chosen, but the current presentation cannot do it. hdr: the calibration can run.
+    struct PictureExtrasStatus{gfx::BeamStatus beam;bool beamBlocked=false,blurBlocked=false,hdr=false;};
+    PictureExtrasStatus pictureExtrasStatus()const{std::lock_guard lock(filterMutex_);return pictureExtrasStatus_;}
+    // Clock and calibration text: drawn over everything, never recorded.
+    OverlayStack& notices()noexcept{return notices_;}
     void setPictureExtras(PictureExtras extras){{std::lock_guard lock(filterMutex_);pictureExtras_=std::move(extras);}idleWake_.notify();}
     gfx::FilterState pictureNetworkState()const{return networkState_;}
     // CapturaFX's capture card correction (pipeline::CaptureFixPass), from the next frame on.
@@ -492,6 +500,7 @@ private:
     // Declared before virtualCamera_ and worker_: outlives both the virtual
     // camera's destructor and the engine thread's presenters.
     OverlayStack displayOverlays_;
+    OverlayStack notices_;
     OverlayStack captureOverlays_;
     // Live recorder: every session's presenter records into it; it owns its
     // encoder and writer threads. Created before the engine thread starts.
@@ -539,10 +548,11 @@ private:
     std::atomic<bool> fullscreenMemoryProtection_{false};
     std::atomic<bool> displayProcessing_{false};
     std::atomic<int> fullscreenFrameStatsCorner_{-1};
-    std::mutex filterMutex_;
+    mutable std::mutex filterMutex_;
     gfx::FilterSelection filterSelection_;
     std::atomic<gfx::FilterState> filterState_{gfx::FilterState::Off},networkState_{gfx::FilterState::Off};
     PictureExtras pictureExtras_;
+    PictureExtrasStatus pictureExtrasStatus_;
 #ifdef VEYRA_ENABLE_REMOTEPLAY
     std::atomic<bool> remotePlayTouchpadPressOnly_{false};
 #endif
