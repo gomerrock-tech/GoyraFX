@@ -1,4 +1,5 @@
 #pragma once
+#include "veyra/gfx/FilterChain.h"
 #include "veyra/pipeline/FramePacket.h"
 #include "veyra/engine/PresentTearingDetector.h"
 #include <windows.h>
