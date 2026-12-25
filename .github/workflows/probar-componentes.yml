@@ -42,4 +42,8 @@ jobs:
             $h = [W.K]::LoadLibraryEx("$app\runtime_local\nvidia\vfg\$n", [IntPtr]::Zero, 0xB00)
             "$n cargada=$($h -ne [IntPtr]::Zero) error=$([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
           }
+          $v = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -find 'VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe' | Select-Object -Last 1
+          foreach ($n in 'nvngxruntime.dll','nvVFXVideoFrameGeneration.dll','nvVFXVideoSuperRes.dll') {
+            "$n necesita: " + ((& $v /nologo /dependents "$app\runtime_local\nvidia\vfg\$n" | Where-Object { $_ -match '\.dll\s*$' -and $_ -notmatch 'Dump of' } | ForEach-Object { $_.Trim() }) -join ', ')
+          }
           exit 0

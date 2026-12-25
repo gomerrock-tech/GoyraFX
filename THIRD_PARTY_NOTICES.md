@@ -33,6 +33,18 @@ GPL-3.0-only notices. Its embedded HTML template comes from the same source
 package, whose analyzer adapted the Magpie workflow at
 `91080c48752a1face38eb32e5444b12185ea84ae`.
 
+## LSFG 3 frame generation (GoyraFX, 2026-12-25)
+
+`src/gfx/LsfgBackend.cpp` is a D3D12 implementation of the LSFG 3 pass sequence. The
+pass order, shader resource numbers, bindings, constants and texture sizes follow
+[lsfg-vk](https://github.com/PancakeTAS/lsfg-vk) by PancakeTAS, commit `218820e`
+(2026-04-25), GPL-3.0-or-later. Later lsfg-vk versions use another license and
+were not used.
+
+The LSFG shaders belong to Lossless Scaling (THS). They are not committed, bundled
+or copied: the backend reads them at run time from the `Lossless.dll` of the user's
+own installation, maps that file as data and never changes it.
+
 ## RIFE frame generation through ONNX Runtime DirectML (2026-11-22)
 
 `src/gfx/RifeDmlBackend.cpp` runs RIFE video frame interpolation (Practical-RIFE,

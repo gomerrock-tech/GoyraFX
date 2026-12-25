@@ -1,10 +1,16 @@
-# GoyraFX 0.2.0
+# GoyraFX 0.3.0
 
 Mejora de vídeo en tiempo real con la GPU para Windows 11: escalado, HDR, color y
 generación de fotogramas sobre capturadoras, pantalla y archivos locales.
 
 GoyraFX es una **versión modificada de Veyra NRVideo 2.2.6**, de Likely7 y sus
 colaboradores (GPL-3.0). No es un producto oficial de Veyra. Origen y licencia en [NOTICE.md](NOTICE.md).
+
+## Cambios de la 0.3.0
+
+- Generación de fotogramas **LSFG 3 (Lossless Scaling)**, de 2X a 6X, solo en SDR. Usa los
+  sombreadores de tu propia copia de Lossless Scaling, que tiene que estar instalada: GoyraFX no
+  la incluye ni la modifica. Si no la encuentra, escribe la carpeta en `runtime_local\lossless-scaling.txt`.
 
 ## Cambios de la 0.2.0
 

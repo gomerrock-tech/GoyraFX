@@ -67,6 +67,7 @@ class AmfVideoSrBackend;
 class FsrFgPresenter;
 class AmfFrcBackend;
 class RifeDmlBackend;
+class LsfgBackend;
 }
 
 namespace veyra::ngx {
@@ -938,6 +939,8 @@ public:
     bool amfFrcActive() const;
     bool rifeEnabled() const { return desc_.enableFg && !desc_.noFeatures && !desc_.stillImage && desc_.frameGenerationBackend==engine::FrameGenerationBackend::Rife; }
     bool rifeActive() const;
+    bool lsfgEnabled() const { return desc_.enableFg && !desc_.noFeatures && !desc_.stillImage && desc_.frameGenerationBackend==engine::FrameGenerationBackend::Lsfg; }
+    bool lsfgActive() const;
     bool amdVfgEnabled() const { return desc_.enableFg && !desc_.noFeatures && !desc_.stillImage && desc_.frameGenerationBackend==engine::FrameGenerationBackend::AmdVfg; }
     bool amdVfgActive() const;
     // Native CUDA VFG: host time its current CUDA run segment could start, 0 when idle
@@ -1095,6 +1098,7 @@ private:
     bool initAmdVfg();
     bool initAmfFrc();
     bool initRife();
+    bool initLsfg();
     std::unique_ptr<VfgBackend> vfgBackend_;
     std::unique_ptr<VfgAmdDmlBackend> amdVfgBackend_;
     // RTX 40 series: opens the Blackwell-only multi-frame gate in the mapped
@@ -1445,6 +1449,7 @@ private:
     std::unique_ptr<ngx::DlssFgBackend> fgBackend_;
     std::unique_ptr<gfx::FsrFgPresenter> fsrFgBackend_;
     std::unique_ptr<gfx::AmfFrcBackend> amfFrc_;
+    std::unique_ptr<gfx::LsfgBackend> lsfg_;
     std::unique_ptr<gfx::RifeDmlBackend> rife_;
     std::unique_ptr<HudLock> hudLock_;  // Live HUD Lock (from PushFPS)
     bool initHudLock();

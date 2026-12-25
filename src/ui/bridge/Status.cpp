@@ -589,6 +589,7 @@ void QmlPlayerBridge::updateRunStatus() {
         case engine::FrameGenerationBackend::Anr: tier = QStringLiteral("ANR FG"); break;
         case engine::FrameGenerationBackend::AmdFrc: tier = QStringLiteral("AMD FRC"); break;
         case engine::FrameGenerationBackend::Rife: tier = QStringLiteral("RIFE"); break;
+        case engine::FrameGenerationBackend::Lsfg: tier = QStringLiteral("LSFG 3"); break;
         case engine::FrameGenerationBackend::AmdVfg: tier = QStringLiteral("VFG"); break;
         }
         const unsigned requested = s.fgStepDownRequested ? s.fgStepDownRequested : s.applied.multiplier;
@@ -787,6 +788,7 @@ void QmlPlayerBridge::updateRunStatus() {
             case engine::FrameGenerationBackend::Anr: backend = QStringLiteral("ANR FG"); break;
             case engine::FrameGenerationBackend::AmdFrc: backend = QStringLiteral("AMD FRC"); break;
             case engine::FrameGenerationBackend::Rife: backend = QStringLiteral("RIFE"); break;
+            case engine::FrameGenerationBackend::Lsfg: backend = QStringLiteral("LSFG 3"); break;
             case engine::FrameGenerationBackend::AmdVfg: backend = tr("VFG（性能优化版）"); break;
             case engine::FrameGenerationBackend::Vfg: backend = s.vfgDmlActive ? tr("VFG（性能优化版）") : tr("VFG（原版）"); break;
             }

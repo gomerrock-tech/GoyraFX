@@ -1256,10 +1256,10 @@ std::string PresetLibrary::encodeEntries(const std::vector<PresetEntry>& entries
     });
     const bool amdVfg=std::any_of(entries_.begin(),entries_.end(),[](const auto& e){
         const auto usesAmdVfg=[](const auto& config) {
-            return config.fgBackend == FrameGenerationBackend::AmdVfg ||
+            return config.fgBackend == FrameGenerationBackend::AmdVfg || config.fgBackend == FrameGenerationBackend::Lsfg ||
                 config.amdVfgFlowResolution != kDefaultVfgFlowResolution;
         };
-        return e.fg.backend==FrameGenerationBackend::AmdVfg||(e.globals&&usesAmdVfg(*e.globals))||
+        return e.fg.backend==FrameGenerationBackend::AmdVfg||e.fg.backend==FrameGenerationBackend::Lsfg||(e.globals&&usesAmdVfg(*e.globals))||
             (e.nodeConfiguration&&(usesAmdVfg(*e.nodeConfiguration)||(e.nodeConfiguration->editor&&
                 e.nodeConfiguration->editor->globals&&usesAmdVfg(*e.nodeConfiguration->editor->globals))));
     });
@@ -1403,7 +1403,7 @@ bool PresetLibrary::parse(const std::string& data, std::vector<PresetEntry>& out
             if(!(in>>autoFg)||autoFg<0||autoFg>1){error=L"预设库自动倍率字段损坏";return false;}
         }
         if(version>=7&&!(in>>e.fg.vfgQuality)){error=L"预设库 VFG 质量字段损坏";return false;}
-        if(fgBackend<0||fgBackend>(version>=kAmdVfgPresetVersion?8:version>=25?7:version>=7?6:3)){error=L"预设库补帧后端无效";return false;}
+        if(fgBackend<0||fgBackend>(version>=kAmdVfgPresetVersion?9:version>=25?7:version>=7?6:3)){error=L"预设库补帧后端无效";return false;}
         e.name = wide(name);
         e.note = wide(note);
         e.kind = static_cast<ChainMode>(kind);
@@ -1660,7 +1660,7 @@ std::string ChainSessionStore::encode(const ChainSession& session, bool forceNrE
     const bool smart=std::any_of(session.configurations.begin(),session.configurations.end(),configurationHasSmartSr);
     const bool fsrSrVer=std::any_of(session.configurations.begin(),session.configurations.end(),configurationHasFsrSrVersion);
     const auto usesAmdVfg=[](const auto& g) {
-        return g.fgBackend == FrameGenerationBackend::AmdVfg ||
+        return g.fgBackend == FrameGenerationBackend::AmdVfg || g.fgBackend == FrameGenerationBackend::Lsfg ||
             g.amdVfgFlowResolution != kDefaultVfgFlowResolution;
     };
     const bool amdVfg=std::any_of(session.configurations.begin(),session.configurations.end(),[&](const auto& c){

@@ -6,6 +6,7 @@
 #include "veyra/pipeline/VfgAmdDmlBackend.h"
 #include "veyra/ngx/AnrProvider.h"
 #include "veyra/gfx/AmfFrcBackend.h"
+#include "veyra/gfx/LsfgBackend.h"
 #include "veyra/gfx/RifeDmlBackend.h"
 #include "veyra/gfx/AmfVideoSrBackend.h"
 #include "veyra/gfx/XessSrBackend.h"
@@ -237,6 +238,11 @@ static QVariantMap scanEffectCapabilities() {
         {"reason", !rifeHardware ? QObject::tr("需要支持 DirectX 12 的硬件显卡") :
                    !gfx::RifeDmlBackend::compiledIn() ? QObject::tr("当前构建未启用 ONNX Runtime DirectML 支持") :
                    !rifeRuntime ? QObject::tr("点击自动下载 ONNX Runtime DirectML 与 RIFE 模型") : QString{}}};
+    // LSFG reads the shaders of the Lossless Scaling the user has installed.
+    const bool lsfgHardware = ui::hardwareSupports(H::CrossVendor, gpu), lsfgRuntime = gfx::LsfgBackend::runtimeInstalled();
+    out["lsfg"] = QVariantMap{{"available", lsfgHardware && lsfgRuntime},
+        {"reason", !lsfgHardware ? QObject::tr("需要支持 DirectX 12 的硬件显卡") :
+                   !lsfgRuntime ? QObject::tr("需要安装正版 Lossless Scaling（Steam）") : QString{}}};
     add("hdr", H::Nvidia, exists(nr / "nvngx_truehdr.dll"), QObject::tr("需要 NVIDIA RTX 显卡"));
     add("flow0", H::Nvidia, true, QObject::tr("需要 NVIDIA RTX 显卡及 NVOF 驱动"));
     add("flow1", H::CrossVendor, true, QObject::tr("需要支持 DirectX 12 的硬件显卡"));
@@ -264,6 +270,7 @@ QString fgEffectId(engine::FrameGenerationBackend backend) {
     case engine::FrameGenerationBackend::Anr: return "anr";
     case engine::FrameGenerationBackend::AmdFrc: return "amdfrc";
     case engine::FrameGenerationBackend::Rife: return "rife";
+    case engine::FrameGenerationBackend::Lsfg: return "lsfg";
     case engine::FrameGenerationBackend::AmdVfg: return "amdvfg";
     }
     return {};
@@ -289,7 +296,7 @@ QString disableUnavailableEffects(engine::ChainConfiguration& configuration) {
     const auto caps = currentEffectCapabilities();
     const auto available = [&](const char* id) { return caps.value(id).toMap().value("available").toBool(); };
     const engine::FrameGenerationAvailability fgAvailable{
-        available("dlss"),available("xess"),available("fsr3"),available("fsr4"),available("vfg"),available("anr"),available("amdfrc"),available("rife"),available("amdvfg")};
+        available("dlss"),available("xess"),available("fsr3"),available("fsr4"),available("vfg"),available("anr"),available("amdfrc"),available("rife"),available("amdvfg"),available("lsfg")};
     QStringList reasons;
     const auto sanitize = [&](engine::EffectChain& chain, engine::ChainGlobalSettings& globals) {
         // Migrate legacy AmdVfg profiles to unified VFG + Perf Optimized (High).
@@ -378,6 +385,13 @@ QVariantMap QmlPlayerBridge::effectCapabilities() const {
         rife["hdrBlocked"] = true;
         rife["reason"] = Impl::rifeHdrReason();
         caps["rife"] = rife;
+        auto lsfg = caps.value(QStringLiteral("lsfg")).toMap();
+        if (lsfg.value("available").toBool()) {
+            lsfg["available"] = false;
+            lsfg["hdrBlocked"] = true;
+            lsfg["reason"] = Impl::lsfgHdrReason();
+            caps["lsfg"] = lsfg;
+        }
     }
     return caps;
 }
@@ -387,7 +401,7 @@ QVariantMap QmlPlayerBridge::effectAvailability(const QString& id) const {
         id == "sr" ? "sr" + QString::number(s.videoSrQuality) : id == "video-hdr" ? QString("hdr") :
         id == "frame-generation" ? fgEffectId(s.frameGenerationBackend) :
         id == "dlss-fg" ? QString("dlss") : id == "xess-fg" ? QString("xess") :
-        id == "fsr3-fg" ? QString("fsr3") : id == "fsr4-fg" ? QString("fsr4") : id == "vfg-fg" ? QString("vfg") : id == "amdvfg-fg" ? QString("vfg") : id == "anr-fg" ? QString("anr") : id == "amdfrc-fg" ? QString("amdfrc") : id == "rife-fg" ? QString("rife") : id;
+        id == "fsr3-fg" ? QString("fsr3") : id == "fsr4-fg" ? QString("fsr4") : id == "vfg-fg" ? QString("vfg") : id == "amdvfg-fg" ? QString("vfg") : id == "anr-fg" ? QString("anr") : id == "amdfrc-fg" ? QString("amdfrc") : id == "lsfg-fg" ? QString("lsfg") : id == "rife-fg" ? QString("rife") : id;
     const auto caps = effectCapabilities();
     return caps.contains(key) ? caps.value(key).toMap() : QVariantMap{{"available", true}, {"reason", QString{}}};
 }

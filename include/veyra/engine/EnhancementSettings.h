@@ -51,7 +51,8 @@ inline bool validNrReuseMode(NrReuseMode v) {
 // Rife: RIFE through ONNX Runtime DirectML from runtime/rife (gfx::RifeDmlBackend).
 // AmdVfg: AMD-ONLY VFG DirectML + HLSL backend (pipeline::VfgAmdDmlBackend, VendorId == 0x1002).
 //   STRICT SEPARATION: NVIDIA GPUs (0x10DE) MUST stay on native CUDA Vfg = 4 and NEVER mix with AmdVfg = 8.
-enum class FrameGenerationBackend { Dlss = 0, XeSS = 1, Fsr = 2, Fsr4 = 3, Vfg = 4, Anr = 5, AmdFrc = 6, Rife = 7, AmdVfg = 8 };
+// Lsfg: LSFG 3 with the shaders of the user's own Lossless Scaling (gfx::LsfgBackend).
+enum class FrameGenerationBackend { Dlss = 0, XeSS = 1, Fsr = 2, Fsr4 = 3, Vfg = 4, Anr = 5, AmdFrc = 6, Rife = 7, AmdVfg = 8, Lsfg = 9 };
 constexpr bool fsrFrameGeneration(FrameGenerationBackend backend) {
     return backend == FrameGenerationBackend::Fsr || backend == FrameGenerationBackend::Fsr4;
 }
@@ -63,7 +64,7 @@ constexpr bool twoXFrameGeneration(FrameGenerationBackend backend) {
 // RIFE runs on any DirectML GPU).
 constexpr bool crossVendorFrameGeneration(FrameGenerationBackend backend) {
     return backend == FrameGenerationBackend::Anr || backend == FrameGenerationBackend::XeSS || fsrFrameGeneration(backend) ||
-        backend == FrameGenerationBackend::AmdFrc || backend == FrameGenerationBackend::Rife || backend == FrameGenerationBackend::AmdVfg;
+        backend == FrameGenerationBackend::AmdFrc || backend == FrameGenerationBackend::Rife || backend == FrameGenerationBackend::AmdVfg || backend == FrameGenerationBackend::Lsfg;
 }
 // Frame generation that runs inside the present sink (external frame
 // interpolation swapchain) instead of the in-graph DLSSG backend.
@@ -234,7 +235,7 @@ enum class HdrOutputMode { Hdr10, ScRgb };
 enum class MotionSource { Zero, OpticalFlow, Automatic };
 constexpr bool motionUsesFlow(MotionSource source,FrameGenerationBackend backend=FrameGenerationBackend::Dlss) {
     // VFG, AMD VFG, AMD FRC and RIFE estimate motion themselves from the two pictures.
-    return backend!=FrameGenerationBackend::Vfg&&backend!=FrameGenerationBackend::AmdVfg&&backend!=FrameGenerationBackend::AmdFrc&&backend!=FrameGenerationBackend::Rife&&
+    return backend!=FrameGenerationBackend::Vfg&&backend!=FrameGenerationBackend::AmdVfg&&backend!=FrameGenerationBackend::AmdFrc&&backend!=FrameGenerationBackend::Rife&&backend!=FrameGenerationBackend::Lsfg&&
         (source==MotionSource::OpticalFlow||(source==MotionSource::Automatic&&backend!=FrameGenerationBackend::XeSS));
 }
 constexpr std::string_view frameGenerationBackendName(FrameGenerationBackend backend) {
@@ -248,6 +249,7 @@ constexpr std::string_view frameGenerationBackendName(FrameGenerationBackend bac
     case FrameGenerationBackend::AmdFrc: return "AMD-FRC";
     case FrameGenerationBackend::Rife: return "RIFE";
     case FrameGenerationBackend::AmdVfg: return "AMD-VFG";
+    case FrameGenerationBackend::Lsfg: return "LSFG";
     }
     return "unknown";
 }
@@ -989,6 +991,7 @@ struct EnhancementSettings {
         if(fsrFrameGeneration(frameGenerationBackend)&&multiplier>2)return "AMD FSR frame generation supports up to 2X";
         if(frameGenerationBackend==FrameGenerationBackend::AmdFrc&&multiplier>2)return "AMD FRC supports 2X only";
         if(frameGenerationBackend==FrameGenerationBackend::Rife&&multiplier>3)return "RIFE supports 2X and 3X";
+        if(frameGenerationBackend==FrameGenerationBackend::Lsfg&&multiplier>6)return "LSFG supports 2X to 6X";
         if(!validVideoSrQuality(videoSrQuality))return "invalid video SR quality";
         if(dlssSrModel>=kDlssSrModelCount)return "invalid DLSS SR model";
         if(uint32_t(fsrSrVersion)>=kFsrSrVersionCount)return "invalid FSR SR version";

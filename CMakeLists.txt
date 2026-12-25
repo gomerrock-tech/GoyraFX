@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(veyra VERSION 0.2.0 LANGUAGES C CXX)
+project(veyra VERSION 0.3.0 LANGUAGES C CXX)
 
 # The Windows runtime needs the resource compiler; Linux does not have one.
 if(WIN32)
@@ -261,6 +261,7 @@ add_library(veyra_gfx STATIC
   src/gfx/FsrFgPresenter.cpp
   src/gfx/AmfFrcBackend.cpp
   src/gfx/RifeDmlBackend.cpp
+  src/gfx/LsfgBackend.cpp
   src/gfx/AmfVideoSrBackend.cpp
   src/gfx/FsrSrBackend.cpp
   src/gfx/XessSrBackend.cpp

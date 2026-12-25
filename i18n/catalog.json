@@ -5139,6 +5139,34 @@
    "tr": "L2 Otomatik Kalibrasyon"
   },
   {
+   "zh": "LSFG 未能启用（需要通过 Steam 安装 Lossless Scaling 和 SDR 输出），已关闭补帧；原因见日志",
+   "src": "src/engine/EngineController.cpp",
+   "zh-TW": "LSFG 未能啟用（需要安裝 Lossless Scaling 並使用 SDR 輸出），已關閉補幀；原因見日誌",
+   "en": "LSFG could not start (it needs Lossless Scaling installed and SDR output). Frame generation is off; see the log for the reason",
+   "ja": "LSFG を開始できませんでした（Lossless Scaling のインストールと SDR 出力が必要です）。フレーム生成をオフにしました。理由はログを確認してください",
+   "ko": "LSFG를 시작하지 못했습니다(Lossless Scaling 설치와 SDR 출력 필요). 프레임 생성을 껐습니다. 이유는 로그를 확인하세요",
+   "es": "No se pudo activar LSFG (necesita Lossless Scaling instalado y salida SDR). La generación de fotogramas se ha desactivado; el motivo está en el registro",
+   "fr": "LSFG n'a pas pu démarrer (Lossless Scaling installé et sortie SDR requis). La génération d'images est désactivée ; voir le journal",
+   "de": "LSFG konnte nicht starten (Lossless Scaling und SDR-Ausgabe erforderlich). Die Bildgenerierung ist aus; Grund siehe Protokoll",
+   "pt-BR": "Não foi possível iniciar o LSFG (requer Lossless Scaling instalado e saída SDR). A geração de quadros foi desativada; veja o motivo no log",
+   "ru": "Не удалось запустить LSFG (нужны установленный Lossless Scaling и вывод SDR). Генерация кадров отключена; причина в журнале",
+   "tr": "LSFG başlatılamadı (Lossless Scaling kurulumu ve SDR çıkışı gerekir). Kare üretimi kapatıldı; nedeni günlükte"
+  },
+  {
+   "zh": "LSFG 补帧仅支持 SDR 输出。请切换到 SDR 预览后再启用。",
+   "src": "src/ui/QmlPlayerBridge_p.h",
+   "zh-TW": "LSFG 補幀僅支援 SDR 輸出。請切換到 SDR 預覽後再啟用。",
+   "en": "LSFG works with SDR output only. Switch to the SDR preview and enable it again.",
+   "ja": "LSFG は SDR 出力のみ対応です。SDR プレビューに切り替えてから有効にしてください。",
+   "ko": "LSFG는 SDR 출력만 지원합니다. SDR 미리보기로 전환한 뒤 다시 켜세요.",
+   "es": "LSFG solo funciona con salida SDR. Cambia a la vista previa SDR y vuelve a activarlo.",
+   "fr": "LSFG fonctionne uniquement en sortie SDR. Passez à l'aperçu SDR puis réactivez-le.",
+   "de": "LSFG funktioniert nur mit SDR-Ausgabe. Zur SDR-Vorschau wechseln und erneut aktivieren.",
+   "pt-BR": "O LSFG funciona apenas com saída SDR. Mude para a prévia SDR e ative novamente.",
+   "ru": "LSFG работает только с выводом SDR. Переключитесь на предпросмотр SDR и включите снова.",
+   "tr": "LSFG yalnızca SDR çıkışıyla çalışır. SDR önizlemeye geçip yeniden etkinleştirin."
+  },
+  {
    "zh": "LUT 不可用：%1",
    "src": "src/ui/bridge/Colour.cpp",
    "zh-TW": "LUT 不可用：%1",
@@ -13649,6 +13677,20 @@
    "pt-BR": "Usando os pesos originais",
    "ru": "Используются исходные веса",
    "tr": "Orijinal ağırlıklar kullanılıyor"
+  },
+  {
+   "zh": "使用您已安装的 Lossless Scaling 的 LSFG 3 补帧（2X～6X），仅支持 SDR",
+   "src": "src/ui/bridge/FrameGeneration.cpp",
+   "zh-TW": "使用您已安裝的 Lossless Scaling 的 LSFG 3 補幀（2X～6X），僅支援 SDR",
+   "en": "LSFG 3 from your own Lossless Scaling (2X–6X). SDR only",
+   "ja": "お使いの Lossless Scaling の LSFG 3（2X～6X）。SDR のみ",
+   "ko": "설치된 Lossless Scaling의 LSFG 3(2X～6X). SDR 전용",
+   "es": "LSFG 3 de tu propio Lossless Scaling (2X–6X). Solo en SDR",
+   "fr": "LSFG 3 de votre propre Lossless Scaling (2X–6X). SDR uniquement",
+   "de": "LSFG 3 aus deinem eigenen Lossless Scaling (2X–6X). Nur SDR",
+   "pt-BR": "LSFG 3 do seu próprio Lossless Scaling (2X–6X). Somente SDR",
+   "ru": "LSFG 3 из вашего Lossless Scaling (2X–6X). Только SDR",
+   "tr": "Kendi Lossless Scaling'inizdeki LSFG 3 (2X–6X). Yalnızca SDR"
   },
   {
    "zh": "使用本地音频索引匹配电台和播客",
@@ -65395,6 +65437,20 @@
    "pt-BR": "Permitir aplicativos de desktop em Windows Configurações → Privacidade e segurança → Microfone",
    "ru": "Разрешить настольные приложения в Windows Настройки → Конфиденциальность и безопасность → Микрофон",
    "tr": "Windows Ayarlar → Gizlilik ve güvenlik → Mikrofon bölümünde masaüstü uygulamalarına izin verin"
+  },
+  {
+   "zh": "需要安装正版 Lossless Scaling（Steam）",
+   "src": "src/ui/bridge/Hardware.cpp",
+   "zh-TW": "需要安裝正版 Lossless Scaling（Steam）",
+   "en": "Requires Lossless Scaling installed from Steam",
+   "ja": "Steam 版 Lossless Scaling のインストールが必要です",
+   "ko": "Steam에서 설치한 Lossless Scaling이 필요합니다",
+   "es": "Necesita Lossless Scaling instalado desde Steam",
+   "fr": "Nécessite Lossless Scaling installé depuis Steam",
+   "de": "Erfordert über Steam installiertes Lossless Scaling",
+   "pt-BR": "Requer o Lossless Scaling instalado pelo Steam",
+   "ru": "Требуется Lossless Scaling, установленный из Steam",
+   "tr": "Steam'den kurulu Lossless Scaling gerekir"
   },
   {
    "zh": "需要支持 DirectX 12 的硬件显卡",

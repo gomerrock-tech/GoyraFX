@@ -9,6 +9,7 @@
 #include <QWindow>
 #include "veyra/ngx/AnrProvider.h"
 #include "veyra/gfx/AmfFrcBackend.h"
+#include "veyra/gfx/LsfgBackend.h"
 #include "veyra/gfx/RifeDmlBackend.h"
 #include "veyra/pipeline/VfgAmdDmlBackend.h"
 #include "veyra/ui/UpdateChecker.h"
@@ -103,6 +104,9 @@ QVariantList QmlPlayerBridge::readComponentList() const {
     out<<QVariantMap{{"id",QStringLiteral("rife")},{"name",QStringLiteral("RIFE (ONNX Runtime DirectML)")},
         {"detail",QString::fromStdWString((rifeInstalled ? gfx::RifeDmlBackend::runtimeDirectory() : gfx::RifeDmlBackend::downloadRoot()).wstring())},
         {"loaded",rifeInstalled},{"experimental",true}};
+    // LSFG: the shaders of the user's own Lossless Scaling; nothing ships with GoyraFX.
+    out<<QVariantMap{{"name",QStringLiteral("LSFG 3 (Lossless Scaling)")},
+        {"detail",QString::fromStdWString(gfx::LsfgBackend::findLibrary().wstring())},{"loaded",gfx::LsfgBackend::runtimeInstalled()}};
     const auto vfgDirectory=pipeline::VfgBackend::runtimeDirectory(runtime::localRuntimeDirectory().wstring());
     const bool vfgAvailable=pipeline::VfgBackend::runtimeAvailable(runtime::localRuntimeDirectory().wstring());
     out<<QVariantMap{{"name",QStringLiteral("VFG (CUDA 原版)")},{"detail",QString::fromStdWString(vfgDirectory)},

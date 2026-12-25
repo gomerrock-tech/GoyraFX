@@ -16,6 +16,7 @@ QString QmlPlayerBridge::fgBackendName() const {
     case engine::FrameGenerationBackend::Anr:return QStringLiteral("anr");
     case engine::FrameGenerationBackend::AmdFrc:return QStringLiteral("amdfrc");
     case engine::FrameGenerationBackend::Rife:return QStringLiteral("rife");
+    case engine::FrameGenerationBackend::Lsfg:return QStringLiteral("lsfg");
     }
     return {};
 }
@@ -23,6 +24,7 @@ QVariantList QmlPlayerBridge::fgBackendChoices() const {
     QVariantList choices = {
         QVariantMap{{"id","vfg"},{"label",tr("VFG（推荐 · 画质最佳）")},{"gold",true}},
         QVariantMap{{"id","dlss"},{"label",tr("DLSS 帧生成")}},
+        QVariantMap{{"id","lsfg"},{"label",QStringLiteral("LSFG 3 (Lossless Scaling · 2X–6X)")}},
         QVariantMap{{"id","fsr4"},{"label",tr("FSR 4 ML（RX 9000）")}},
         QVariantMap{{"id","fsr3"},{"label",tr("FSR 3.1（通用 · 2X）")}},
         QVariantMap{{"id","xess"},{"label",tr("Intel XeSS（实验）")}},
@@ -63,6 +65,7 @@ QString QmlPlayerBridge::fgProviderText() const {
     }
     if(engine::fsrFrameGeneration(s.applied.frameGenerationBackend)&&s.applied.multiplier>1&&!s.fsrProviderVersion.empty())
         return tr("实际运行：FSR %1 · 2X").arg(QString::fromStdString(s.fsrProviderVersion));
+    if(fgBackendName()==QLatin1String("lsfg"))return tr("使用您已安装的 Lossless Scaling 的 LSFG 3 补帧（2X～6X），仅支持 SDR");
     if(fgBackendName()==QLatin1String("rife"))return tr("通用 AI 视频补帧（2X / 3X），任意 DX12 显卡可用，画面干净但显卡开销和延迟略高");
     if(fgBackendName()==QLatin1String("amdfrc"))return tr("AMD 驱动自带低开销 2X 视频补帧，适合轻负载流畅播放");
     if(fgBackendName()==QLatin1String("fsr4"))return tr("AMD RX 9000 专属 ML 补帧（2X），驱动不支持时自动改用 FSR 3.1");
@@ -96,7 +99,7 @@ void QmlPlayerBridge::setFgBackendName(const QString& rawValue) {
     // Transparently alias legacy "amdvfg" callers to unified "vfg".
     const bool legacyAmdAlias = rawValue == QLatin1String("amdvfg");
     const QString value = legacyAmdAlias ? QStringLiteral("vfg") : rawValue;
-    if(value!=QLatin1String("anr")&&value!=QLatin1String("dlss")&&value!=QLatin1String("xess")&&value!=QLatin1String("fsr3")&&value!=QLatin1String("fsr4")&&value!=QLatin1String("vfg")&&value!=QLatin1String("amdfrc")&&value!=QLatin1String("rife")){emit notice(tr("未知补帧后端"),true);return;}
+    if(value!=QLatin1String("anr")&&value!=QLatin1String("dlss")&&value!=QLatin1String("xess")&&value!=QLatin1String("fsr3")&&value!=QLatin1String("fsr4")&&value!=QLatin1String("vfg")&&value!=QLatin1String("amdfrc")&&value!=QLatin1String("rife")&&value!=QLatin1String("lsfg")){emit notice(tr("未知补帧后端"),true);return;}
     const auto availability = effectCapabilities().value(value).toMap();
     if (availability.value("downloadable").toBool()) {
         if (value == QLatin1String("rife")) downloadRife();
@@ -111,6 +114,7 @@ void QmlPlayerBridge::setFgBackendName(const QString& rawValue) {
                     : value == QLatin1String("fsr4") ? engine::FrameGenerationBackend::Fsr4
                     : value == QLatin1String("vfg") ? engine::FrameGenerationBackend::Vfg
                     : value == QLatin1String("amdfrc") ? engine::FrameGenerationBackend::AmdFrc
+                    : value == QLatin1String("lsfg") ? engine::FrameGenerationBackend::Lsfg
                     : value == QLatin1String("rife") ? engine::FrameGenerationBackend::Rife
                     : engine::FrameGenerationBackend::Dlss;
     if (s.frameGenerationBackend == want && !(want == engine::FrameGenerationBackend::Vfg && legacyAmdAlias && !s.vfgPerfOptimized)) return;
@@ -159,6 +163,7 @@ int QmlPlayerBridge::fgMaxMultiplier() const {
     if(settings().frameGenerationBackend==engine::FrameGenerationBackend::Vfg||settings().frameGenerationBackend==engine::FrameGenerationBackend::AmdVfg)return 8;
     if(engine::twoXFrameGeneration(settings().frameGenerationBackend))return 2;
     if(settings().frameGenerationBackend==engine::FrameGenerationBackend::Rife)return 3;
+    if(settings().frameGenerationBackend==engine::FrameGenerationBackend::Lsfg)return 6;
     if (settings().frameGenerationBackend == engine::FrameGenerationBackend::XeSS)
         return xessCeiling(s);
     if (s.fgCapabilityKnown && s.fgMultiFrameMax > 0) return std::clamp(s.fgMultiFrameMax + 1, 2, 6);

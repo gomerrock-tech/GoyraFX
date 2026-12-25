@@ -45,7 +45,7 @@ inline EnhancementSettings freezeExportSettings(EnhancementSettings settings) {
 constexpr bool exportFrameGenerationSupported(FrameGenerationBackend backend,bool nvidia,bool amd=false) {
     if(backend==FrameGenerationBackend::AmdVfg)return amd;
     if(backend==FrameGenerationBackend::Vfg)return nvidia||amd;
-    if(fsrFrameGeneration(backend)||backend==FrameGenerationBackend::Anr||backend==FrameGenerationBackend::AmdFrc||backend==FrameGenerationBackend::Rife)return true;
+    if(fsrFrameGeneration(backend)||backend==FrameGenerationBackend::Anr||backend==FrameGenerationBackend::AmdFrc||backend==FrameGenerationBackend::Rife||backend==FrameGenerationBackend::Lsfg)return true;
     return nvidia&&backend==FrameGenerationBackend::Dlss;
 }
 }

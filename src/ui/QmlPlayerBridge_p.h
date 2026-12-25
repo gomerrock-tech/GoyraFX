@@ -1279,6 +1279,12 @@ struct QmlPlayerBridge::Impl {
         return QmlPlayerBridge::tr(rifeHdrReasonSource);
     }
 
+    static constexpr const char* lsfgHdrReasonSource =
+        "LSFG 补帧仅支持 SDR 输出。请切换到 SDR 预览后再启用。";
+    static QString lsfgHdrReason() {
+        return QmlPlayerBridge::tr(lsfgHdrReasonSource);
+    }
+
     // The chain is the source of truth for the stage settings; every commit
     // writes it back over the struct so the two can never disagree.
     bool commit(engine::EnhancementSettings settings) {
@@ -1372,10 +1378,10 @@ struct QmlPlayerBridge::Impl {
         const auto order = engine::runtimeOrder(*projected);
         const bool changed = s != previous || order != engine::runtimeOrder(acceptedChain);
         if (apply && changed) {
-            if (s.frameGenerationBackend == engine::FrameGenerationBackend::Rife && s.multiplier > 1 &&
+            if ((s.frameGenerationBackend == engine::FrameGenerationBackend::Rife || s.frameGenerationBackend == engine::FrameGenerationBackend::Lsfg) && s.multiplier > 1 &&
                 (previous.frameGenerationBackend != s.frameGenerationBackend || previous.multiplier != s.multiplier) &&
                 rifeHdrPreview(s)) {
-                validation = {false, rifeHdrReasonSource};
+                validation = {false, s.frameGenerationBackend == engine::FrameGenerationBackend::Lsfg ? lsfgHdrReasonSource : rifeHdrReasonSource};
                 return false;
             }
             if (const auto reason = unavailableEffects(s); !reason.isEmpty()) {

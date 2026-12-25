@@ -8,13 +8,14 @@ constexpr std::span<const uint32_t> frameGenerationMultiplierChoices(FrameGenera
     switch (backend) {
     case FrameGenerationBackend::Vfg:
     case FrameGenerationBackend::AmdVfg: return kVfgMultiplierChoices;
+    case FrameGenerationBackend::Lsfg:
     case FrameGenerationBackend::Anr: return kAnrMultiplierChoices;
     default: return kFgMultiplierChoices;
     }
 }
 
 struct FrameGenerationAvailability {
-    bool dlss = false, xess = false, fsr = false, fsr4 = false, vfg = false, anr = false, amdFrc = false, rife = false, amdVfg = false;
+    bool dlss = false, xess = false, fsr = false, fsr4 = false, vfg = false, anr = false, amdFrc = false, rife = false, amdVfg = false, lsfg = false;
     constexpr bool supports(FrameGenerationBackend backend) const {
         switch (backend) {
         case FrameGenerationBackend::Dlss: return dlss;
@@ -26,6 +27,7 @@ struct FrameGenerationAvailability {
         case FrameGenerationBackend::AmdFrc: return amdFrc;
         case FrameGenerationBackend::Rife: return rife;
         case FrameGenerationBackend::AmdVfg: return amdVfg;
+        case FrameGenerationBackend::Lsfg: return lsfg;
         }
         return false;
     }

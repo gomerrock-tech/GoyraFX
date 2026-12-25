@@ -32,6 +32,7 @@ constexpr bool displayFgMultiplierSelectable(FrameGenerationBackend backend,unsi
     switch(backend){
     case FrameGenerationBackend::Dlss: return multiplier==2||multiplier==3||multiplier==4||multiplier==6;
     case FrameGenerationBackend::XeSS: return multiplier>=2&&multiplier<=4;
+    case FrameGenerationBackend::Lsfg:
     case FrameGenerationBackend::Anr: return multiplier>=2&&multiplier<=6;
     case FrameGenerationBackend::Vfg:
     case FrameGenerationBackend::AmdVfg: return multiplier>=2&&multiplier<=8;
