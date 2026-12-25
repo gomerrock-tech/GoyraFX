@@ -19,6 +19,36 @@ jobs:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
           persist-credentials: false
+      - name: Importar de un paquete de Veyra simulado
+        shell: powershell
+        run: |
+          $app = "$env:RUNNER_TEMP\Goyra Importar"
+          $veyra = "$env:RUNNER_TEMP\Veyra-2.2.6 prueba\app"
+          New-Item -ItemType Directory -Force "$app\componentes" | Out-Null
+          Copy-Item componentes\importar-de-veyra.ps1 "$app\componentes"
+          Set-Content "$app\GoyraFX.exe" 'prueba'
+          $list = foreach ($p in 'runtime/experimental/a.dll','runtime/nvidia-vfg/b.dll','runtime/experimental/nr-ampere/c.dll','runtime_local/intel/experimental/d.dll','Otro.dll') {
+            $f = Join-Path $veyra ($p -replace '/', '\')
+            New-Item -ItemType Directory -Force (Split-Path $f) | Out-Null
+            Set-Content $f $p
+            @{ path = $p; size = (Get-Item $f).Length; sha256 = (Get-FileHash $f).Hash.ToLower() }
+          }
+          @{ files = $list } | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 "$veyra\package-manifest.json"
+          $run = { param($sha) & "$app\componentes\importar-de-veyra.ps1" -Veyra (Split-Path $veyra) -Aceptar -ManifestSha $sha }
+          $rejected = $false
+          try { & $run ('0' * 64) } catch { $rejected = $true }
+          if (-not $rejected -or (Test-Path "$app\runtime")) { throw 'Ha aceptado una lista desconocida' }
+          $sha = (Get-FileHash "$veyra\package-manifest.json").Hash
+          & $run $sha
+          & $run $sha
+          $got = (Get-ChildItem $app -Recurse -File | ForEach-Object { $_.FullName.Substring($app.Length + 1) } | Sort-Object) -join '|'
+          $want = 'componentes\importar-de-veyra.ps1|GoyraFX.exe|runtime\experimental\a.dll|runtime\nvidia-vfg\b.dll|runtime_local\intel\experimental\d.dll'
+          if ($got -ne $want) { throw "Resultado inesperado: $got" }
+          Set-Content "$veyra\runtime\experimental\a.dll" 'cambiado'
+          $rejected = $false
+          try { & $run $sha } catch { $rejected = $true }
+          if (-not $rejected -or (Get-Content "$app\runtime\experimental\a.dll") -ne 'runtime/experimental/a.dll') { throw 'Ha copiado un archivo alterado' }
+          'Importador correcto'
       - name: Instalar con Windows PowerShell 5.1
         shell: powershell
         run: |

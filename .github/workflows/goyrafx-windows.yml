@@ -29,6 +29,12 @@ jobs:
             C:\GoyraBuild\vcache
             C:\GoyraBuild\dovi
           key: goyrafx-deps-${{ hashFiles('scripts/ci/**', 'scripts/ffmpeg/*.patch') }}
+      - name: Recuperar bibliotecas de streaming ya compiladas
+        id: stream
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: C:\GoyraBuild\vcache-stream
+          key: goyrafx-stream-1-${{ hashFiles('scripts/xbox/**') }}
       - name: Compilar
         shell: pwsh
         run: ./scripts/goyrafx/build.ps1 -Root C:\GoyraBuild -InstallTools
@@ -40,6 +46,12 @@ jobs:
             C:\GoyraBuild\vcache
             C:\GoyraBuild\dovi
           key: goyrafx-deps-${{ hashFiles('scripts/ci/**', 'scripts/ffmpeg/*.patch') }}
+      - name: Guardar bibliotecas de streaming
+        if: always() && steps.stream.outputs.cache-hit != 'true' && hashFiles('LICENSE') != ''
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: C:\GoyraBuild\vcache-stream
+          key: goyrafx-stream-1-${{ hashFiles('scripts/xbox/**') }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: GoyraFX-win64

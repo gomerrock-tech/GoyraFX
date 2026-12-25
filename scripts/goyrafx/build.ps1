@@ -12,7 +12,7 @@ $Repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $VcpkgCommit = '30ef65cad98f08e7197c9a1656fbd871bcb72f2d'
 $QtVersion = '6.8.3'
 $CargoC = '0.10.26'
-$Version = '0.4.0'
+$Version = '0.5.0'
 
 function Step([string]$Text) { Write-Host ''; Write-Host "=== $Text" -ForegroundColor Cyan }
 function Run([scriptblock]$Block, [string]$What) {
@@ -51,8 +51,10 @@ function Get-Missing {
     return ,$m
 }
 
-# Rutas largas en git, solo durante esta compilacion.
-$env:GIT_CONFIG_COUNT = '1'
+# Rutas largas y finales de linea originales en git, solo durante esta compilacion.
+$env:GIT_CONFIG_COUNT = '2'
+$env:GIT_CONFIG_KEY_1 = 'core.autocrlf'
+$env:GIT_CONFIG_VALUE_1 = 'false'
 $env:GIT_CONFIG_KEY_0 = 'core.longpaths'
 $env:GIT_CONFIG_VALUE_0 = 'true'
 
@@ -146,6 +148,56 @@ try {
 } finally { Pop-Location }
 $inst = "$v\installed\x64-windows"
 
+Step 'Compilando bibliotecas para PS5, PC y Xbox'
+New-Item -ItemType Directory -Force "$Root\vcache-stream" | Out-Null
+$env:VCPKG_BINARY_SOURCES = "clear;files,$Root\vcache-stream,readwrite"
+Push-Location $Root
+try {
+    Run { & "$v\vcpkg.exe" install --classic "--overlay-ports=$src\scripts\xbox\vcpkg-overlay" "--x-install-root=$Root\stream" --clean-after-build `
+        'openssl:x64-windows-static' 'opus:x64-windows-static' 'json-c:x64-windows-static' 'libevent:x64-windows-static' `
+        'miniupnpc:x64-windows-static' 'sdl3:x64-windows-static' 'libdatachannel[srtp]:x64-windows-static' `
+        'nlohmann-json:x64-windows-static' 'webview2:x64-windows-static' 'pkgconf:x64-windows' } 'Compilar bibliotecas de streaming'
+} finally { Pop-Location }
+$stream = "$Root\stream\x64-windows-static"
+$pkgconf = "$Root\stream\x64-windows\tools\pkgconf\pkgconf.exe"
+if (-not (Test-Path $pkgconf)) { throw 'Falta pkgconf' }
+
+Step 'Descargando chiaki-ng (PS5) y moonlight-common-c (PC)'
+function Get-Source([string]$Url, [string]$Commit, [string]$Dir) {
+    if (Test-Path "$Dir\.goyra-ok") { return }
+    if (Test-Path $Dir) { Remove-Item $Dir -Recurse -Force }
+    Run { git clone -q --no-checkout $Url $Dir } "Descargar $Url"
+    Run { git -C $Dir -c advice.detachedHead=false checkout -q $Commit } 'git checkout'
+    Run { git -C $Dir submodule update -q --init --recursive } 'git submodule'
+    Set-Content "$Dir\.git\info\exclude" '.goyra-ok'
+    Set-Content "$Dir\.goyra-ok" 'ok'
+}
+$chiakiCommit = (Get-Content "$src\scripts\remoteplay\dependency-lock.json" -Raw | ConvertFrom-Json).chiaki_commit
+$moonCommit = (Get-Content "$src\scripts\moonlight\dependency-lock.json" -Raw | ConvertFrom-Json).moonlight_common_c.commit
+Get-Source 'https://github.com/streetpea/chiaki-ng.git' $chiakiCommit "$Root\chiaki"
+Get-Source 'https://github.com/moonlight-stream/moonlight-common-c.git' $moonCommit "$Root\moonlight"
+if (-not (Test-Path "$Root\chiaki-ok.txt")) {
+    if (Test-Path "$Root\chiaki-stage") { Remove-Item "$Root\chiaki-stage" -Recurse -Force }
+    Get-Source 'https://github.com/streetpea/chiaki-ng.git' $chiakiCommit "$Root\chiaki-stage"
+    foreach ($p in Get-ChildItem "$src\scripts\remoteplay\patches\*.patch" | Sort-Object Name) {
+        Run { git -C "$Root\chiaki-stage" apply $p.FullName } "Aplicar $($p.Name)"
+    }
+    Set-Content "$Root\chiaki-ok.txt" 'ok'
+}
+$protoc = "$Root\protoc\bin\protoc.exe"
+if (-not (Test-Path $protoc)) {
+    $z = "$Root\protoc.zip"
+    Run { curl.exe -sSL --fail --retry 3 -o $z 'https://github.com/protocolbuffers/protobuf/releases/download/v33.4/protoc-33.4-win64.zip' } 'Descargar protoc'
+    if ((Get-FileHash $z).Hash -ne '0b31be019b9fe45a388e93bf1f16d70afdf9ce5caf958ea47892fbc868b5a1b3') { throw 'La huella de protoc no coincide' }
+    Expand-Archive $z "$Root\protoc" -Force
+    Remove-Item $z
+}
+$venvPython = "$Root\venv\Scripts\python.exe"
+Run { & $venvPython -m pip install -q protobuf==6.33.4 } 'Instalar protobuf'
+$env:PKG_CONFIG_PATH = "$stream\lib\pkgconfig;$stream\share\pkgconfig"
+# El generador de nanopb llama a protoc por su nombre.
+$env:PATH = "$Root\protoc\bin;$env:PATH"
+
 Step 'Descargando cabeceras de CUDA'
 if (-not (Test-Path "$Root\cuda\nvidia\cuda_runtime\include\cuda.h")) {
     Run { & $python -m pip install -q --no-deps --only-binary=:all: --target "$Root\cuda" nvidia-cuda-runtime-cu12==12.8.90 } 'Descargar cabeceras de CUDA'
@@ -189,9 +241,15 @@ $config = @('--preset', 'x64-release', '-B', $b,
     "-DVEYRA_LIBASS_ROOT=$(& $f "$v\installed\x64-windows-static")",
     "-DVEYRA_LIBDOVI_ROOT=$(& $f "$Root\dovi")",
     "-DVEYRA_CUDA_DRIVER_INCLUDE_DIR=$(& $f "$Root\cuda\nvidia\cuda_runtime\include")",
-    "-DOPENSSL_ROOT_DIR=$(& $f $inst)",
+    "-DOPENSSL_ROOT_DIR=$(& $f $stream)", '-DOPENSSL_USE_STATIC_LIBS=ON',
+    '-DVEYRA_ENABLE_REMOTEPLAY=ON', '-DVEYRA_ENABLE_MOONLIGHT=ON', '-DVEYRA_ENABLE_XBOX=ON',
+    "-DVEYRA_RP_CHIAKI_SOURCE_DIR=$(& $f "$Root\chiaki-stage")",
+    "-DVEYRA_RP_CHIAKI_VERIFY_DIR=$(& $f "$Root\chiaki")",
+    "-DVEYRA_MOONLIGHT_SOURCE_DIR=$(& $f "$Root\moonlight")",
+    "-DPROTOC=$(& $f $protoc)", "-DPKG_CONFIG_EXECUTABLE=$(& $f $pkgconf)",
+    "-DPYTHON_EXECUTABLE=$(& $f $venvPython)", "-DPython3_EXECUTABLE=$(& $f $venvPython)",
     "-DVEYRA_ORT_DML_ROOT=$(& $f $ortDml)",
-    "-DCMAKE_PREFIX_PATH=$(& $f $qt)")
+    "-DCMAKE_PREFIX_PATH=$(& $f $qt);$(& $f $stream)")
 Push-Location $src
 try { Run { cmake @config } 'Configurar' } finally { Pop-Location }
 
@@ -229,10 +287,11 @@ try {
 foreach ($x in 'qml\QtCore\qmldir', 'qml\QtQuick\Dialogs\qmldir') { if (-not (Test-Path "$stage\$x")) { throw "Falta $x en el paquete" } }
 Copy-Item "$env:VCToolsRedistDir\x64\Microsoft.VC143.CRT\*.dll" $stage
 foreach ($x in 'LICENSE', 'NOTICE.md', 'THIRD_PARTY_NOTICES.md', 'README.md') { Copy-Item "$src\$x" $stage }
-Copy-Item "$src\componentes\instalar-componentes.cmd" $stage
+Copy-Item "$src\componentes\instalar-componentes.cmd", "$src\componentes\importar-de-veyra.cmd" $stage
 New-Item -ItemType Directory -Force "$stage\componentes" | Out-Null
-Copy-Item "$src\componentes\instalar.ps1" "$stage\componentes"
+Copy-Item "$src\componentes\instalar.ps1", "$src\componentes\importar-de-veyra.ps1" "$stage\componentes"
 Copy-Item "$src\licenses\*" "$stage\licenses" -Recurse
+Copy-Item "$Root\moonlight\LICENSE.txt" "$stage\licenses\moonlight"
 # Filtros de ShaderGlass (GPL-3.0): se leen de su codigo, en una revision fija.
 $sgCommit = 'aac1d3722794a80b61c30e760e6924805c67ac3d'
 $sgSha = '9086923A00540AB4C0FDD50A371D36D86371961A80F66E9F0D98C559961B90C7'
