@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(veyra VERSION 0.7.0 LANGUAGES C CXX)
+project(veyra VERSION 0.7.1 LANGUAGES C CXX)
 
 # The Windows runtime needs the resource compiler; Linux does not have one.
 if(WIN32)
@@ -2247,6 +2247,12 @@ target_link_options(veyra_hdr_tuning_tests PRIVATE /STACK:33554432)
   target_include_directories(veyra_ffx_version_select_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
   add_test(NAME veyra_ffx_version_select_tests COMMAND veyra_ffx_version_select_tests)
 
+  # GoyraFX: every frame generation backend is accepted and survives saving.
+  add_executable(veyra_fg_backend_tests tests/unit/FgBackendPersistenceTests.cpp src/engine/PresetLibrary.cpp src/engine/PresetStore.cpp src/engine/EffectChain.cpp)
+  target_compile_features(veyra_fg_backend_tests PRIVATE cxx_std_20)
+  target_include_directories(veyra_fg_backend_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+  target_link_libraries(veyra_fg_backend_tests PRIVATE veyra_base)
+  target_link_options(veyra_fg_backend_tests PRIVATE /STACK:33554432)
   add_executable(veyra_effect_chain_tests tests/unit/EffectChainTests.cpp src/engine/EffectChain.cpp)
   target_compile_features(veyra_effect_chain_tests PRIVATE cxx_std_20)
   target_include_directories(veyra_effect_chain_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)

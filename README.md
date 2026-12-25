@@ -1,10 +1,20 @@
-# GoyraFX 0.7.0
+# GoyraFX 0.7.1
 
 Mejora de vídeo en tiempo real con la GPU para Windows 11: escalado, HDR, color y
 generación de fotogramas sobre capturadoras, pantalla y archivos locales.
 
 GoyraFX es una **versión modificada de Veyra NRVideo 2.2.6**, de Likely7 y sus
 colaboradores (GPL-3.0). No es un producto oficial de Veyra. Origen y licencia en [NOTICE.md](NOTICE.md).
+
+## Cambios de la 0.7.1
+
+Revisión del código. Corregido:
+
+- **LSFG 3** y **CapturaFX Frame Generation** no se podían activar: el programa rechazaba el ajuste.
+- **Neural rendering** de NVIDIA: se rechazaba al añadir una capa.
+- Con el reloj puesto, cada fotograma se dibujaba dos veces.
+- Desenfoque de movimiento: ya no mezcla la imagen de antes y después de un salto en el vídeo.
+- Haz CRT y BFI: si no pueden arrancar o fallan, se vuelve bien a la imagen normal.
 
 ## Cambios de la 0.7.0
 

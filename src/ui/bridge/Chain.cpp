@@ -846,7 +846,7 @@ int QmlPlayerBridge::addEffect(const QString& type, bool residualStack) {
     const auto fgBackend=type==QLatin1String("cfxfg-fg")?engine::FrameGenerationBackend::Cfxfg:type==QLatin1String("lsfg-fg")?engine::FrameGenerationBackend::Lsfg:type==QLatin1String("rife-fg")?engine::FrameGenerationBackend::Rife:type==QLatin1String("amdfrc-fg")?engine::FrameGenerationBackend::AmdFrc:type==QLatin1String("anr-fg")?engine::FrameGenerationBackend::Anr:(type==QLatin1String("vfg-fg")||type==QLatin1String("amdvfg-fg"))?engine::FrameGenerationBackend::Vfg:type==QLatin1String("fsr4-fg")?engine::FrameGenerationBackend::Fsr4:
         type==QLatin1String("fsr3-fg")?engine::FrameGenerationBackend::Fsr:
         type==QLatin1String("xess-fg")?engine::FrameGenerationBackend::XeSS:engine::FrameGenerationBackend::Dlss;
-    const auto fgCeiling=engine::twoXFrameGeneration(fgBackend)?2u:fgBackend==engine::FrameGenerationBackend::Rife?3u:
+    const auto fgCeiling=engine::twoXFrameGeneration(fgBackend)?2u:fgBackend==engine::FrameGenerationBackend::Rife?3u:fgBackend==engine::FrameGenerationBackend::Cfxfg?4u:
         fgBackend==engine::FrameGenerationBackend::XeSS?uint32_t(xessCeiling(impl_->snapshot)):(fgBackend==engine::FrameGenerationBackend::Vfg||fgBackend==engine::FrameGenerationBackend::AmdVfg)?8u:6u;
     if (impl_->chain.mode == engine::ChainMode::Node) {
         const bool fg = fgType;

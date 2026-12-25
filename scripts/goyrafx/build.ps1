@@ -12,7 +12,7 @@ $Repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $VcpkgCommit = '30ef65cad98f08e7197c9a1656fbd871bcb72f2d'
 $QtVersion = '6.8.3'
 $CargoC = '0.10.26'
-$Version = '0.7.0'
+$Version = '0.7.1'
 
 function Step([string]$Text) { Write-Host ''; Write-Host "=== $Text" -ForegroundColor Cyan }
 function Run([scriptblock]$Block, [string]$What) {
@@ -259,6 +259,24 @@ $par = @('--parallel'); if ($Jobs -gt 0) { $par += "$Jobs" }
 Run { cmake --build $b @par --target veyra_qml_ui veyra_virtualcam_components -- -k 0 } 'Compilar'
 $shaders = @(ninja -C $b -t targets all | ForEach-Object { ($_ -split ':')[0] } | Where-Object { $_ -match '^veyra_shader_' } | Sort-Object -Unique)
 if ($shaders.Count) { Run { cmake --build $b @par --target @shaders } 'Compilar shaders' }
+
+Step 'Comprobando los ajustes'
+# Pruebas rapidas, sin tarjeta grafica: validar, guardar y leer ajustes, y las reglas de la cadena de efectos.
+$tests = 'veyra_fg_backend_tests', 'veyra_preset_library_tests', 'veyra_effect_chain_tests', 'veyra_hdr_tuning_tests',
+    'veyra_gpu_overlay_tests', 'veyra_vfg_settings_tests', 'veyra_anr_settings_tests', 'veyra_nr_model_settings_tests', 'veyra_effect_availability_tests'
+Run { cmake --build $b @par --target @tests -- -k 0 } 'Compilar las pruebas'
+$savedPath = $env:PATH
+$bad = @()
+try {
+    $env:PATH = "$inst\bin;$Root\dovi\bin;$qt\bin;$env:PATH"
+    foreach ($t in $tests) {
+        $exe = Get-ChildItem $b -Recurse -Filter "$t.exe" | Select-Object -First 1
+        $log = & $exe.FullName 2>&1 | ForEach-Object { "$_" }
+        if ($LASTEXITCODE -eq 0) { Write-Host "  $t bien" }
+        else { $bad += $t; Write-Host "  $t FALLA ($LASTEXITCODE)"; $log | Where-Object { $_ -match 'FAIL' } | Select-Object -First 25 | ForEach-Object { Write-Host "    $_" }; $log | Select-Object -Last 3 | ForEach-Object { Write-Host "    $_" } }
+    }
+} finally { $env:PATH = $savedPath }
+if ($bad.Count) { throw "Pruebas con fallos: $($bad -join ', ')" }
 
 Step 'Preparando el paquete portable'
 $name = "GoyraFX-$Version-win64"

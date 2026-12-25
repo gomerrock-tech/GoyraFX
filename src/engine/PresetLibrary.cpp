@@ -1403,7 +1403,7 @@ bool PresetLibrary::parse(const std::string& data, std::vector<PresetEntry>& out
             if(!(in>>autoFg)||autoFg<0||autoFg>1){error=L"预设库自动倍率字段损坏";return false;}
         }
         if(version>=7&&!(in>>e.fg.vfgQuality)){error=L"预设库 VFG 质量字段损坏";return false;}
-        if(fgBackend<0||fgBackend>(version>=kAmdVfgPresetVersion?9:version>=25?7:version>=7?6:3)){error=L"预设库补帧后端无效";return false;}
+        if(fgBackend<0||fgBackend>(version>=kAmdVfgPresetVersion?int(kLastFrameGenerationBackend):version>=25?7:version>=7?6:3)){error=L"预设库补帧后端无效";return false;}
         e.name = wide(name);
         e.note = wide(note);
         e.kind = static_cast<ChainMode>(kind);

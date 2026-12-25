@@ -415,6 +415,11 @@ private:
     gfx::DisplayCalibrationSettings calibration_;
     gfx::DisplayCalibration calibrationPass_;
     OverlayStack* notices_=nullptr;
+    // What a retained or prepared frame was drawn with; both overlay stacks in one value.
+    static uint64_t overlaySerial(uint64_t overlay,uint64_t notice){return overlay^(notice<<32);}
+    uint64_t subtitleSerialNow()const{return overlaySerial(overlays_?overlays_->subtitles.serial():0,notices_?notices_->subtitles.serial():0);}
+    uint64_t hudSerialNow()const{return overlaySerial(overlays_?overlays_->gameSubHud.serial():0,notices_?notices_->gameSubHud.serial():0);}
+    uint64_t blurEpoch_=0;
     GpuOverlayCompositor noticeCompositor_;
     std::chrono::steady_clock::time_point regionCheckedAt_{};
     bool windowOccluded_=false;

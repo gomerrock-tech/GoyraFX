@@ -433,8 +433,8 @@ bool VideoPresenter::preparedStillCurrent(){
 bool VideoPresenter::present(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRing& sharedRing,pipeline::EnhanceGraph& graph,unsigned slot,bool generated,bool referencesValid,int comparison,bool baseReference,float split,pipeline::FrameIdentity identity,PreviewView view,int64_t sourcePts100ns,bool retainUnchanged,std::optional<int64_t> displaySlotOffset100ns) {
     diagnostics::PresentCallTrace::mark("VideoPresenter.present entry");
     if(prepared_.valid){
-        const uint64_t curSubSerial=overlays_?overlays_->subtitles.serial():0;
-        const uint64_t curHudSerial=overlays_?overlays_->gameSubHud.serial():0;
+        const uint64_t curSubSerial=subtitleSerialNow();
+        const uint64_t curHudSerial=hudSerialNow();
         const bool same=!retainUnchanged&&!(capture_&&capture_->blocksPrepareAhead())&&prepared_.slot==slot&&prepared_.generated==generated&&prepared_.referencesValid==referencesValid&&
             prepared_.comparison==comparison&&prepared_.baseReference==baseReference&&prepared_.split==split&&
             prepared_.identity==identity&&prepared_.view==view&&prepared_.pts==sourcePts100ns&&
@@ -459,8 +459,8 @@ bool VideoPresenter::prepareAhead(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotR
     static const bool disabled=GetEnvironmentVariableW(L"VEYRA_TEST_NO_PREBLIT",nullptr,0)!=0;
     if(disabled)return false;
     if(prepared_.valid){
-        const uint64_t curSubSerial=overlays_?overlays_->subtitles.serial():0;
-        const uint64_t curHudSerial=overlays_?overlays_->gameSubHud.serial():0;
+        const uint64_t curSubSerial=subtitleSerialNow();
+        const uint64_t curHudSerial=hudSerialNow();
         if(prepared_.slot==slot&&prepared_.generated==generated&&prepared_.identity==identity&&prepared_.view==view&&
            prepared_.comparison==comparison&&prepared_.referencesValid==referencesValid&&prepared_.pts==sourcePts100ns&&
            prepared_.retained.frameStatsCorner==frameStatsCorner_&&
@@ -561,6 +561,7 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
     if(calibrating||!presentationQueue_||sink_.xess())beam={};
     if(sink_.beamFailed()&&!prepareOnly){
         veyra::log::error("beam","turned off after a presentation failure");
+        retainedFrame_.reset();
         if(!ring.drainQueue())return false;
         if(sink_.setBeam({})&&!refresh(ctx.device()))return false;
         beamApplied_=beam;
@@ -577,6 +578,8 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
     beamBlocked_=beamWanted_.mode!=0&&!calibrating&&!sink_.beamActive();
     blurBlocked_=blur_>0&&(!presentationQueue_||sink_.xess()||graph.fgEnabled());
     const bool blurUsable=blur_>0&&presentationQueue_&&!sink_.xess()&&!graph.fgEnabled()&&!generated&&identity.sourceFrameId!=0;
+    // Frames before a pause of the blur or a jump are not the previous picture of the next one.
+    if(!blurUsable||blurEpoch_!=uint64_t(identity.epoch)){blurPass_.reset();blurEpoch_=uint64_t(identity.epoch);}
     const bool calibrationActive=calibrationUsable_&&calibration_.active();
     if(prepareOnly&&((blurUsable&&blurPass_.needsCommit(ctx.device(),graph.workWidth(),graph.workHeight(),graph.outputFormat()))||
         (calibrationActive&&calibrationPass_.needsCommit(ctx.device(),sink_.bufferWidth(),sink_.bufferHeight(),graph.outputFormat()))))return false;
@@ -808,7 +811,7 @@ bool VideoPresenter::presentImpl(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRi
     const RetainedFrame retained{graph.presentationReadyFenceObject(slot,generated),graph.presentationReadyFence(slot,generated),
         slot,unsigned(rc.right),unsigned(rc.bottom),generated,referencesValid,baseReference,IsWindowVisible(window_)!=FALSE,
         comparison,split,view,identity,MonitorFromWindow(window_,MONITOR_DEFAULTTONEAREST),graph.hdrOutput()?effective:HdrCurveSettings{},frameStatsCorner_,
-        frameOverlays.subtitleSerial()^(noticeOverlays.subtitleSerial()<<32),frameOverlays.gameSubSerial()^(noticeOverlays.gameSubSerial()<<32)};
+        overlaySerial(frameOverlays.subtitleSerial(),noticeOverlays.subtitleSerial()),overlaySerial(frameOverlays.gameSubSerial(),noticeOverlays.gameSubSerial())};
     // Pausing keeps the last flip-model buffer visible. Re-submit only when
     // its producer fence, view, comparison, visibility, monitor or size changes.
     // Deferred resize must keep polling until the actual buffers match.
@@ -1539,7 +1542,9 @@ bool VideoPresenter::readPresentedFrameForTest(gfx::D3D12DeviceContext& ctx,gfx:
     if(presentationQueue_&&!presentationRing_.drainQueue())return false;
     if(!hasPresented_||!sink_.swapChain()||!ring.drainQueue())return false;
     Microsoft::WRL::ComPtr<ID3D12Resource> buffer;
-    return SUCCEEDED(sink_.swapChain()->GetBuffer(lastBuffer_,IID_PPV_ARGS(&buffer)))&&sink::readRgba8(ctx,ring,buffer.Get(),image);
+    if(sink_.beamActive())buffer=sink_.buffer(lastBuffer_);   // the frame, not one phase of the beam
+    else if(FAILED(sink_.swapChain()->GetBuffer(lastBuffer_,IID_PPV_ARGS(&buffer))))return false;
+    return buffer&&sink::readRgba8(ctx,ring,buffer.Get(),image);
 }
 bool VideoPresenter::ensureCoverageProbe(ID3D12Device* device){
     if(probeStats_)return true;
@@ -1861,7 +1866,8 @@ PresentationSettings VideoPresenter::configurePresentation(gfx::D3D12DeviceConte
 Microsoft::WRL::ComPtr<ID3D12Resource> VideoPresenter::presentedResourceForTest() {
     Microsoft::WRL::ComPtr<ID3D12Resource> buffer;
     if(presentationQueue_&&!presentationRing_.drainQueue())return buffer;
-    if(hasPresented_&&sink_.swapChain())sink_.swapChain()->GetBuffer(lastBuffer_,IID_PPV_ARGS(&buffer));
+    if(hasPresented_&&sink_.beamActive())buffer=sink_.buffer(lastBuffer_);
+    else if(hasPresented_&&sink_.swapChain())sink_.swapChain()->GetBuffer(lastBuffer_,IID_PPV_ARGS(&buffer));
     return buffer;
 }
 

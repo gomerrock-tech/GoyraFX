@@ -54,6 +54,7 @@ inline bool validNrReuseMode(NrReuseMode v) {
 // Lsfg: LSFG 3 with the shaders of the user's own Lossless Scaling (gfx::LsfgBackend).
 // Cfxfg: CapturaFX Frame Generation (gfx::CfxfgBackend).
 enum class FrameGenerationBackend { Dlss = 0, XeSS = 1, Fsr = 2, Fsr4 = 3, Vfg = 4, Anr = 5, AmdFrc = 6, Rife = 7, AmdVfg = 8, Lsfg = 9, Cfxfg = 10 };
+inline constexpr FrameGenerationBackend kLastFrameGenerationBackend = FrameGenerationBackend::Cfxfg;   // validation and saved files
 constexpr bool fsrFrameGeneration(FrameGenerationBackend backend) {
     return backend == FrameGenerationBackend::Fsr || backend == FrameGenerationBackend::Fsr4;
 }
@@ -338,7 +339,7 @@ inline bool validNrStack(float strength,float limit,float detail) {
 struct NrLayerSettings {
     NrSettings model{};
     ResidualSettings residual{};
-    NrRuntime runtime=NrRuntime::Ampere;
+    NrRuntime runtime=NrRuntime::NvidiaOriginal;
     bool temporal=false,lowLatencyPairing=false,enabled=false;
     // The tier only applies when `temporal` is set; `temporal=false` forces Off.
     // Kept as a separate field so an older preset that only knew the boolean
@@ -408,7 +409,7 @@ struct EnhancementSettings {
     ProtectionSettings exclusion; // per-region raw, frame generation or HUD protection
     bool nr=false,sr=false;
     bool lowLatency=false; // preview only: NR before SR, opt-in
-    NrRuntime nrRuntime=NrRuntime::Ampere;
+    NrRuntime nrRuntime=NrRuntime::NvidiaOriginal;
     bool nrTemporal=false; // optional motion-reprojected residual stabilization
     // Which anti-flicker tier the temporal pass runs, for the flat (non-list)
     // path. Ignored when nrTemporal is false.
@@ -979,7 +980,7 @@ struct EnhancementSettings {
                 return "active NR layers must share runtime and NR/SR order";
         }
         if(nr&&nrLayerCount&&!activeNrLayerCount())return "enabled NR stack has no active layer";
-        if(frameGenerationBackend<FrameGenerationBackend::Dlss||frameGenerationBackend>FrameGenerationBackend::AmdVfg)return "invalid frame generation backend";
+        if(frameGenerationBackend<FrameGenerationBackend::Dlss||frameGenerationBackend>kLastFrameGenerationBackend)return "invalid frame generation backend";
         if(vfgQuality>=kVfgQualityCount)return "invalid VFG quality";
         if(!validVfgMediumFlowResolution(vfgFlowResolution))return "invalid VFG flow resolution";
         if(!validVfgHighFlowResolution(vfgHighFlowResolution))return "invalid VFG high flow resolution";

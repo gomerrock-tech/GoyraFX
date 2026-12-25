@@ -1436,7 +1436,12 @@ bool PresentSink::startBeam()
 {
     if (scanoutMonitor_) scanoutMonitor_->stop();
     auto beam = std::make_unique<BeamPresenter>();
-    if (!beam->start(device_, queue_, swapChain_.Get(), latencyHandle_, displayRefreshHz_, beamSettings_)) return false;
+    if (!beam->start(device_, queue_, swapChain_.Get(), latencyHandle_, displayRefreshHz_, beamSettings_)) {
+        beam.reset();
+        // Back to ordinary presentation, with its pacing and scanout monitor.
+        (void)configurePacing(pacingWanted_, desc_.vsync, desc_.tearing);
+        return false;
+    }
     beam_ = std::move(beam);
     pacing_ = false; capacityAcquired_ = false; occluded_ = false;
     resetScanoutState();
